@@ -547,6 +547,10 @@
          home_idle_clock_minutes). Back keeps working as usual inside apps and Settings; only Home's own Back
          press changes. Off by default (Back does nothing on Home); a theme can set "back_opens_clock": true. -->
     <bool name="back_opens_clock">false</bool>
+    <!-- XMB home screen: replaces the tile grid with a cross-media bar (categories across, apps down) drawn by
+         XmbHome in a WebView from assets/xmb/index.html, with the TV's real apps and HDMI inputs. Off by default;
+         themes/xmb sets "xmb_home": true. The Home intent filters, Home guard and install scripts are unchanged. -->
+    <bool name="xmb_home">false</bool>
     <!-- The clock screensaver (Home idle clock and the system screensaver) over Home's wallpaper instead of black with
          a coloured glow. The clock still moves every minute. Can also be set with "clock_wallpaper" in a theme. -->
     <bool name="clock_wallpaper">false</bool>
