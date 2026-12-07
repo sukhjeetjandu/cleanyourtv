@@ -23,9 +23,24 @@ A pushed theme can also turn it on or off without a rebuild, with `"xmb_home": t
 | Back, or B on a controller | Close a menu |
 | Home | Back to this screen |
 
+| Hold OK, or Menu | On an app: Move, Rename, Change icon (a glass glyph), Hide from home |
+| While moving | Up / Down reorder, Left / Right carry the app to the next category, OK (or Back) puts it down |
+
 Settings holds Theme (Classic blue, the monthly colour or any month), Date and time format, Night dimming,
-TV settings and About. Apps are sorted by what they declare: music apps under Music, browsers under Network,
-everything else under Video. The TV category lists Live TV (`live_tv_package`) and the HDMI inputs the TV reports.
+Background animation (switch the wave off on a slow TV), App icons (XMB glass: each known app has its own white glass glyph, drawn
+for this page; other apps get a grey-white copy of their icon that turns colour when selected; or the original colours),
+App order (back to the organised order), Seasonal touches, Hidden apps (show a hidden app again), TV
+settings and About.
+
+With the "Original (changes each month)" theme, or a single month, Seasonal touches adds a light layer over the
+wave, drawn at the screen's full resolution: January snow, February hearts, March green leaves, April rain, May blossom petals, June sun glow, July
+fireflies, August warm haze, September falling maple and autumn leaves, October Halloween (full moon, bats, floating jack-o'-lanterns, embers
+and a low purple mist), November birthday confetti
+and balloons, December snow and coloured lights. Classic blue has none. Apps start in an organised order kept in the page (`DEFAULT_ARR`, with each app's glyph in `APP_GLYPH`); Move changes
+it and the page remembers the new order. Apps it doesn't list go by kind: music apps under Music, browsers under Network, video and streaming apps under Video (Android's video
+category or a known name such as kodi, stremio or tube), and everything else under Apps. The TV category lists
+Live TV (`live_tv_package`) and the HDMI inputs the TV reports. OK opens an item when it is released, so that
+holding it can open the item's options instead.
 
 ## How it works
 
@@ -34,8 +49,10 @@ lists apps and inputs and opens them. `MainActivity` keeps Home, its intent filt
 hands its lifecycle and keys to `XmbHome` when the switch is on. The page is local: it loads nothing from the
 network, the WebView refuses any navigation and the manifest still has no `INTERNET` permission.
 
-The page draws the wave with WebGL. On a TV with a slow GPU it may stutter; if it does, say so and a lighter
-background can be added.
+The page draws the wave with WebGL at the screen's full resolution and 30 frames a second. The background gradient is
+drawn once into a texture and copied each frame (it changes every 30 seconds at most), and the menu is redrawn only
+while it moves. On a TCL G08 (Mali-G52) the median frame went from 150 ms to 19 ms. If it still feels slow,
+turn Settings > Background animation off.
 
 ## Licence
 

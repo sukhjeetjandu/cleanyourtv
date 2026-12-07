@@ -2,6 +2,7 @@ package com.gathin.tvhome;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
@@ -20,12 +21,14 @@ import android.provider.Settings;
 import android.util.Base64;
 import android.util.Log;
 import android.view.KeyEvent;
+import android.view.inputmethod.EditorInfo;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.EditText;
 import android.widget.Toast;
 
 import org.json.JSONArray;
@@ -50,6 +53,8 @@ final class XmbHome {
     private static final String TAG = "TvHome.Xmb";
     private static final String PAGE = "file:///android_asset/xmb/index.html";
     private static final int ICON_PX = 144;
+    /** How long OK is held before it opens the focused item's options (hide the app). */
+    private static final long LONG_PRESS_MS = 600;
 
     private final Activity activity;
     private final String liveTvPkg;
@@ -116,26 +121,50 @@ final class XmbHome {
 
     void onHome() { js("window.xmbHome&&window.xmbHome()"); }
 
-    /** OK and the gamepad's A and B buttons go to the page as one command each; arrows reach the WebView as keys. */
+    /** Set once a held OK has opened the options, so its release does not also open the item. */
+    private boolean okLongPressed;
+
+    /**
+     * OK and the gamepad's A and B buttons go to the page as one command each; arrows reach the WebView as keys.
+     * OK opens on release, so that holding it (or pressing Menu) can open the item's options instead.
+     */
     boolean dispatch(KeyEvent event) {
-        String cmd;
+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         switch (event.getKeyCode()) {
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
             case KeyEvent.KEYCODE_BUTTON_A:
-                cmd = "ok";
-                break;
+                if (down) {
+                    if (event.getRepeatCount() == 0) okLongPressed = false;
+                    else if (!okLongPressed && (event.isLongPress()
+                            || event.getEventTime() - event.getDownTime() >= LONG_PRESS_MS)) {
+                        okLongPressed = true;
+                        command("menu");
+                    }
+                } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                    if (!okLongPressed && !event.isCanceled()) command("ok");
+                    okLongPressed = false;
+                }
+                return true;
+            case KeyEvent.KEYCODE_MENU:
+                if (down && event.getRepeatCount() == 0) command("menu");
+                return true;
+            // The remote's gear (TCL G08: NOTIFICATION, 83) and a Settings key open the TV's settings from this screen.
+            case KeyEvent.KEYCODE_NOTIFICATION:
+            case KeyEvent.KEYCODE_SETTINGS:
+                if (down && event.getRepeatCount() == 0) activity.runOnUiThread(() -> openSettings("tv"));
+                return true;
             case KeyEvent.KEYCODE_BUTTON_B:
-                cmd = "back";
-                break;
+                if (down && event.getRepeatCount() == 0) command("back");
+                return true;
             default:
                 return false;
         }
-        if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
-            js("window.xmbKey&&window.xmbKey('" + cmd + "')");
-        }
-        return true;
+    }
+
+    private void command(String cmd) {
+        js("window.xmbKey&&window.xmbKey('" + cmd + "')");
     }
 
     private void js(String code) {
@@ -163,6 +192,42 @@ final class XmbHome {
 
         @JavascriptInterface
         public void settings(String which) { activity.runOnUiThread(() -> openSettings(which)); }
+
+        /** Asks for a new name with the TV's keyboard; the page stores it (empty brings the app's own name back). */
+        @JavascriptInterface
+        public void rename(String pkg, String current) { activity.runOnUiThread(() -> askName(pkg, current)); }
+
+        /** The page rebuilds its lists after hiding or showing an app. */
+        @JavascriptInterface
+        public void reload() { activity.runOnUiThread(() -> { if (web != null) web.reload(); }); }
+    }
+
+    private void askName(String pkg, String current) {
+        if (web == null || activity.isFinishing()) return;
+        EditText field = new EditText(activity);
+        field.setSingleLine(true);
+        field.setText(current);
+        field.setSelectAllOnFocus(true);
+        field.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setTitle("Rename")
+                .setView(field)
+                .setPositiveButton(android.R.string.ok, (d, w) -> named(pkg, field.getText().toString()))
+                .setNeutralButton("Original name", (d, w) -> named(pkg, ""))
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        field.setOnEditorActionListener((v, id, ev) -> {
+            if (id != EditorInfo.IME_ACTION_DONE) return false;
+            named(pkg, field.getText().toString());
+            dialog.dismiss();
+            return true;
+        });
+        dialog.show();
+        field.requestFocus();
+    }
+
+    private void named(String pkg, String name) {
+        js("window.xmbRenamed&&window.xmbRenamed(" + JSONObject.quote(pkg) + "," + JSONObject.quote(name.trim()) + ")");
     }
 
     private List<ResolveInfo> tvApps() {
@@ -184,6 +249,7 @@ final class XmbHome {
         Set<String> seen = new HashSet<>();
         seen.add(activity.getPackageName());
         if (!liveTvPkg.isEmpty()) seen.add(liveTvPkg);   // listed under TV instead
+        seen.add("com.android.tv.settings");             // Settings > TV settings opens it
         Set<String> browsers = browsers(pm);
         JSONArray out = new JSONArray();
         for (ResolveInfo ri : tvApps()) {
@@ -211,7 +277,13 @@ final class XmbHome {
         return out;
     }
 
-    /** "music", "net", "game" or "video"; the page puts games under Video. */
+    /** Words in a package name that mark a video or streaming app; anything not matched goes under Apps. */
+    private static final String[] VIDEO_WORDS = {"tube", "netflix", "kodi", "xbmc", "stremio", "stream", "vlc",
+            "pluto", "tubi", "videos", "plex", "hulu", "disney", "amazonvideo", "hbo", "crunchyroll", "jellyfin",
+            "emby", "twitch", "mediacenter", "tvplus", "tv.plus", "paramount", "peacock", "crave", "sling", "fubo",
+            "roku", "vimeo", "dailymotion", "player"};
+
+    /** "music", "net", "video" or "app" (games included); the page files each under its own category. */
     static String category(ApplicationInfo ai, String pkg, Set<String> browsers) {
         if (browsers.contains(pkg)) return "net";
         if (ai != null && ai.category == ApplicationInfo.CATEGORY_AUDIO) return "music";
@@ -220,8 +292,11 @@ final class XmbHome {
                 "audible", "podcast", "radio", "prism"}) {
             if (p.contains(word)) return "music";
         }
-        if (ai != null && ai.category == ApplicationInfo.CATEGORY_GAME) return "game";
-        return "video";
+        if (ai != null && ai.category == ApplicationInfo.CATEGORY_VIDEO) return "video";
+        for (String word : VIDEO_WORDS) {
+            if (p.contains(word)) return "video";
+        }
+        return "app";
     }
 
     private static String iconData(Drawable d) {

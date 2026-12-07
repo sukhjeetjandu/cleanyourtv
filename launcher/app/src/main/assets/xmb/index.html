@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>XMB TV Launcher</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Play:wght@400;700&display=swap" rel="stylesheet">
 <!--
   Layout, timing, wave and background maths ported from OpenXMB
   (github.com/sukhjeetjandu/OpenXMB, fork of phenom64/OpenXMB),
@@ -26,18 +24,21 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:1
 </head>
 <body>
 <style>
-#bg{position:fixed;inset:0;width:100%;height:100%;display:block}
+#bg,#fx{position:fixed;inset:0;width:100%;height:100%;display:block}
+#fx{pointer-events:none}
+.ico.app img.c{opacity:0;transition:opacity .2s}
+.ico.app.on img.c{opacity:1}
 #ui{position:fixed;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
 .ab{position:absolute;left:0;top:0;will-change:transform,opacity}
-.ico svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 1.5px 2px rgba(0,0,0,.28)) drop-shadow(0 0 .6px rgba(0,0,0,.25))}
+.ico svg{width:100%;height:100%;display:block;overflow:visible;filter:drop-shadow(0 1.5px 2px rgba(0,0,0,.3))}
 .txt{white-space:nowrap;line-height:1}
 .ico .lit{opacity:0;transition:opacity .25s}
-.ico.on .lit{animation:shine 3.4s ease-in-out infinite}
-.ico.on svg{filter:drop-shadow(0 1.5px 2px rgba(0,0,0,.28)) drop-shadow(0 0 .6px rgba(0,0,0,.25)) drop-shadow(0 0 9px rgba(255,255,255,.28))}
+.ico.on .lit{opacity:.5}
+.ico.on svg{filter:drop-shadow(0 0 9px rgba(255,255,255,.3))}
 #ui.light .ico svg>use:first-child{fill:url(#gfillD)}
-#ui.light .ico svg{filter:drop-shadow(0 0 .8px rgba(0,0,0,.55)) drop-shadow(0 1.5px 2.5px rgba(0,0,0,.35))}
-#ui.light .ico.on svg{filter:drop-shadow(0 0 .8px rgba(0,0,0,.55)) drop-shadow(0 1.5px 2.5px rgba(0,0,0,.35)) drop-shadow(0 0 9px rgba(255,255,255,.5))}
-#ui.light .txt{filter:drop-shadow(0 1px 2px rgba(0,0,0,.55))}
+#ui.light .ico svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+#ui.light .ico.on svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+#ui.light .txt{text-shadow:0 1px 2px rgba(0,0,0,.55)}
 #ui.light #clockf{border-color:rgba(0,0,0,.25)}
 #ui .ico.app{border-radius:22%}
 .ico.app img{position:absolute;left:21%;top:21%;width:58%;height:58%;border-radius:22%;object-fit:cover;box-shadow:0 2px 5px rgba(0,0,0,.35),inset 0 0 0 1px rgba(255,255,255,.4)}
@@ -55,6 +56,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:1
 </style>
 <svg id="glassdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gfill" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".5" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".24"/></linearGradient><linearGradient id="gedge" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".45" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity=".8"/></linearGradient><linearGradient id="gfillD" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#1c2433" stop-opacity=".30"/><stop offset=".5" stop-color="#1c2433" stop-opacity=".20"/><stop offset="1" stop-color="#1c2433" stop-opacity=".30"/></linearGradient><radialGradient id="glit" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="ggloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs></svg>
 <canvas id="bg" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
 <div id="ui" role="application" aria-label="XMB launcher">
   <div id="xmb"></div>
   <div id="clockf"></div>
@@ -77,7 +79,7 @@ const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const easeOutCubic=t=>{t=Math.min(1,Math.max(0,t));const i=1-t;return 1-i*i*i};
 const smooth=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
 const prog=(now,start,dur)=>reduce||!start?1:Math.min(1,Math.max(0,(now-start)/dur));
-const pulse=s=>.7+.55*(.5+.5*Math.sin(s*1.848));
+const pulse=()=>1;
 const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem('oxmb.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('oxmb.'+k,JSON.stringify(v))}catch(e){}}};
 
@@ -97,6 +99,32 @@ const G={
  input:'<path d="M8.2 8h15.6a2 2 0 011.9 2.6l-2 6.2a2 2 0 01-1.9 1.4H10.2a2 2 0 01-1.9-1.4l-2-6.2A2 2 0 018.2 8zM12 20.5h8a1 1 0 011 1V25a1 1 0 01-1 1h-2v2.2a1 1 0 01-1 1h-2a1 1 0 01-1-1V26h-2a1 1 0 01-1-1v-3.5a1 1 0 011-1z"/>',
  search:'<path fill-rule="evenodd" d="M16 3a13 13 0 110 26 13 13 0 010-26zm0 3a10 10 0 100 20 10 10 0 000-20zm5.8 4.2l-3.3 8.3-8.3 3.3 3.3-8.3zM16 14.3a1.7 1.7 0 100 3.4 1.7 1.7 0 000-3.4z"/>',
  moon:'<path d="M19.5 3.6a12.5 12.5 0 108.9 19.6 1 1 0 00-1.1-1.5A10 10 0 0118.4 5.1a1 1 0 001.1-1.5z"/>',
+ game:'<path fill-rule="evenodd" d="M9 9h14a7 7 0 016.8 8.6l-1.3 5.6a3 3 0 01-5.2 1.3L20.6 21H11.4l-2.7 3.5a3 3 0 01-5.2-1.3l-1.3-5.6A7 7 0 019 9zm1 4v2.5H7.5v2H10V20h2v-2.5h2.5v-2H12V13zm11.5 1a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm3 3a1.5 1.5 0 100 3 1.5 1.5 0 000-3z"/>',
+ film:'<path fill-rule="evenodd" d="M5 5h22v22H5zm2.5 2.5v3h3v-3zm0 5.5v3h3v-3zm0 5.5v3h3v-3zm14-11v3h3v-3zm0 5.5v3h3v-3zm0 5.5v3h3v-3zM13 8v16h6V8zM7.5 24v.5h3V24zm14 0v.5h3V24z"/>',
+ photo:'<path fill-rule="evenodd" d="M6 7h20a3 3 0 013 3v12a3 3 0 01-3 3H6a3 3 0 01-3-3V10a3 3 0 013-3zm1 15h18l-5.5-7-4 5-2.5-3zm4-11a2 2 0 100 4 2 2 0 000-4z"/>',
+ star:'<path d="M16 3l3.9 8.2 9 1.1-6.6 6.2 1.7 8.9L16 23l-8 4.4 1.7-8.9-6.6-6.2 9-1.1z"/>',
+ heart:'<path d="M16 28S3 20.5 3 11.5A6.5 6.5 0 0116 8a6.5 6.5 0 0113 3.5C29 20.5 16 28 16 28z"/>',
+ download:'<path d="M14.5 4h3v13l4.4-4.4 2.1 2.1-8 8-8-8 2.1-2.1 4.4 4.4zM5 25h22v3H5z"/>',
+ chat:'<path d="M6 5h20a3 3 0 013 3v12a3 3 0 01-3 3H13l-6 5v-5H6a3 3 0 01-3-3V8a3 3 0 013-3z"/>',
+ cast:'<path d="M5 6h22a2 2 0 012 2v16a2 2 0 01-2 2h-9v-3h8V9H6v4H3V8a2 2 0 012-2zM3 16a10 10 0 0110 10h-3a7 7 0 00-7-7zm0 5a5 5 0 015 5H3z"/>',
+ prism:'<path fill-rule="evenodd" d="M16 3l14.5 24.5h-29zm0 6.4L6.7 25h18.6zM12 17h1.7v6H12zm3.15-3h1.7v9h-1.7zm3.15 2h1.7v7h-1.7z"/>',
+ cone:'<path d="M13.6 3.5h4.8l1.5 5.5h-7.8zM11.6 11.5h8.8l1.5 5.5H10.1zM9.6 19.5h12.8l1.5 5.5H8.1zM4 26.5h24v2.5H4z"/>',
+ tvplay:'<path fill-rule="evenodd" d="M5 6h22a3 3 0 013 3v12a3 3 0 01-3 3H5a3 3 0 01-3-3V9a3 3 0 013-3zm8.3 4.6v8.8l7.2-4.4zM10.5 26.5h11v2h-11z"/>',
+ hexplay:'<path fill-rule="evenodd" d="M16 2l12.1 7v14L16 30 3.9 23V9zm-3 8.6v10.8l9-5.4z"/>',
+ diamonds:'<path d="M16 2.5l5.2 5.2-5.2 5.2-5.2-5.2zM8.3 10.8l5.2 5.2-5.2 5.2L3.1 16zM23.7 10.8l5.2 5.2-5.2 5.2-5.2-5.2zM16 19.1l5.2 5.2-5.2 5.2-5.2-5.2z"/>',
+ diamondplay:'<path fill-rule="evenodd" d="M16 2l14 14-14 14L2 16zm-3.2 8.2v11.6l9.4-5.8z"/>',
+ streams:'<path d="M3 9.5c4.3-3.2 8.7 3.2 13 0s8.7 3.2 13 0v3.2c-4.3 3.2-8.7-3.2-13 0s-8.7-3.2-13 0zM3 15.5c4.3-3.2 8.7 3.2 13 0s8.7 3.2 13 0v3.2c-4.3 3.2-8.7-3.2-13 0s-8.7-3.2-13 0zM3 21.5c4.3-3.2 8.7 3.2 13 0s8.7 3.2 13 0v3.2c-4.3 3.2-8.7-3.2-13 0s-8.7-3.2-13 0z"/>',
+ planet:'<circle cx="16" cy="16" r="7.2"/><path fill-rule="evenodd" transform="rotate(-18 16 16)" d="M16 11.2c8.3 0 15 2.15 15 4.8s-6.7 4.8-15 4.8S1 18.65 1 16s6.7-4.8 15-4.8zm0 2.1c-7.3 0-12.6 1.6-12.6 2.7s5.3 2.7 12.6 2.7 12.6-1.6 12.6-2.7-5.3-2.7-12.6-2.7z"/>',
+ popcorn:'<path fill-rule="evenodd" d="M7.5 12.5h17L22.4 29H9.6zm3.9 2l1 12.5h2l-.6-12.5zm6.8 0l-.6 12.5h2l1-12.5z"/><circle cx="10" cy="10.2" r="3.1"/><circle cx="16" cy="8.4" r="3.6"/><circle cx="22" cy="10.2" r="3.1"/>',
+ clapper:'<path d="M4 12.5h24V27a2.5 2.5 0 01-2.5 2.5h-19A2.5 2.5 0 014 27zM3.6 6.9l22.2-4.4.7 3.5L4.3 10.4z"/>',
+ folderplay:'<path fill-rule="evenodd" d="M5.5 6.5h6.4l2.9 2.9h11.7A2.5 2.5 0 0129 11.9v12.6a2.5 2.5 0 01-2.5 2.5h-21A2.5 2.5 0 013 24.5V9a2.5 2.5 0 012.5-2.5zm8.5 7v9.4l7.4-4.7z"/>',
+ tvplus:'<path fill-rule="evenodd" d="M9.6 3.2l6.4 5.2 6.4-5.2 1.3 1.6L19.4 9H26a3 3 0 013 3v12a3 3 0 01-3 3H6a3 3 0 01-3-3V12a3 3 0 013-3h6.6L8.3 4.8zM6.5 12.5v11h19v-11zm8.3 1.7h2.4V17h3.3v2.4h-3.3v3h-2.4v-3h-3.3V17h3.3z"/>',
+ bag:'<path fill-rule="evenodd" d="M10.2 9.5V9a5.8 5.8 0 0111.6 0v.5h4.5L25 28.5H7L5.7 9.5zm2.8 0h6V9a3 3 0 00-6 0zm1 4.3v9.4l7.4-4.7z"/>',
+ sliders:'<path d="M4 8h12V5.5h3v7h-3V10H4zM22 8h6v2h-6zM4 15h4v-2.5h3v7H8V17H4zM14 15h14v2H14zM4 22h14v-2.5h3v7h-3V24H4zM24 22h4v2h-4z"/>',
+ ring:'<path fill-rule="evenodd" d="M16 3a13 13 0 11-6.9 24l-5.6 2.4 1.9-5.7A13 13 0 0116 3zm0 4a9 9 0 100 18 9 9 0 000-18z"/>',
+ installer:'<path fill-rule="evenodd" d="M16 3l12.5 6.2v13.6L16 29 3.5 22.8V9.2zm-1.5 8.5v7.2l-2.8-2.8-2.1 2.1 6.4 6.4 6.4-6.4-2.1-2.1-2.8 2.8v-7.2z"/>',
+ grid:'<path d="M7 4.5h6a2.5 2.5 0 012.5 2.5v6a2.5 2.5 0 01-2.5 2.5H7A2.5 2.5 0 014.5 13V7A2.5 2.5 0 017 4.5zm12 0h6A2.5 2.5 0 0127.5 7v6a2.5 2.5 0 01-2.5 2.5h-6a2.5 2.5 0 01-2.5-2.5V7A2.5 2.5 0 0119 4.5zm-12 12h6a2.5 2.5 0 012.5 2.5v6a2.5 2.5 0 01-2.5 2.5H7A2.5 2.5 0 014.5 25v-6A2.5 2.5 0 017 16.5zm12 0h6a2.5 2.5 0 012.5 2.5v6a2.5 2.5 0 01-2.5 2.5h-6a2.5 2.5 0 01-2.5-2.5v-6a2.5 2.5 0 012.5-2.5z"/>',
+ rings:'<path fill-rule="evenodd" d="M16 3.5a12.5 12.5 0 110 25 12.5 12.5 0 010-25zm0 3.2a9.3 9.3 0 100 18.6 9.3 9.3 0 000-18.6zm0 4a5.3 5.3 0 110 10.6 5.3 5.3 0 010-10.6z"/>',
  wifi:'<path d="M16 6c5 0 9.6 2 13 5.3L26.8 13.5A15 15 0 0016 9a15 15 0 00-10.8 4.5L3 11.3A18 18 0 0116 6zm0 6a12 12 0 018.7 3.6l-2.2 2.2A9 9 0 0016 15a9 9 0 00-6.5 2.8l-2.2-2.2A12 12 0 0116 12zm0 6a6 6 0 014.3 1.8L16 24.1l-4.3-4.3A6 6 0 0116 18z"/>',
 };
 // clear-glass glyphs: faint body, top gloss clipped to the shape, bright rim
@@ -111,7 +139,9 @@ function hsv([h,s,v]){h=((h%360)+360)%360;v=Math.max(v*1.3,0);const c=v*s,x=c*(1
  const r=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return r.map(q=>q+m)}
 function nightBlend(hr){hr=((hr%24)+24)%24;if(hr>=16.5&&hr<=20.5)return(hr-16.5)/4;if(hr>20.5||hr<4.5)return 1;if(hr<=7)return 1-(hr-4.5)/2.5;return 0}
 const THEMES=[{n:'Classic blue',c:[[222,.92,.42],[226,.9,.5]]},{n:'Original (changes each month)',m:-1},...MONTHS.map((n,i)=>({n,m:i}))];
-const S={theme:store.get('theme2',0),clock:store.get('clock',0),night:store.get('night',0)};
+const S={theme:store.get('theme2',0),clock:store.get('clock',0),night:store.get('night',0),anim:store.get('anim',0),icons:store.get('iconstyle',0),deco:store.get('deco',0),opt:0};
+const names=store.get('names',{}),glyphs=store.get('glyphs',{});
+const hidden=new Set(store.get('hidden',[]));
 function gradient(){const d=new Date(),th=THEMES[S.theme]||THEMES[0],m=th.m<0?d.getMonth():th.m;
  const top=th.c?hsv(th.c[0]):hsv(ANCH[m]),bottom=th.c?hsv(th.c[1]):m===6?hsv(JULY_BOTTOM):top;return{top,bottom,night:S.night?nightBlend(d.getHours()+d.getMinutes()/60):0}}
 
@@ -128,39 +158,87 @@ const SAMPLE=[
 // On the TV, XmbHome (cleanyourtv fork) provides window.XmbHost with the real apps and inputs.
 const HOST=window.XmbHost||null;
 function hostJSON(fn,fb){try{return JSON.parse(HOST[fn]())}catch(e){return fb}}
+let ALL_APPS=[];
+// The organised layout (apps not listed here go where their kind says, after these, by name)
+const APP_CATS=['music','video','app','tv','net'];
+const DEFAULT_ARR={
+  music:['com.prism.music.tv'],
+  video:['org.smarttube.stable','io.gh.reisxd.tizentube.cobalt','com.stremio.one','com.streamflixreborn.streamflix','org.xbmc.kodi','tv.pluto.android','com.tubitv','com.google.android.videos','org.videolan.vlc','com.tcl.ui_mediaCenter'],
+  app:['com.android.vending','com.universal.manager','org.localsend.localsend_app','com.wolf.google.lm','com.tcl.smartalexa'],
+  tv:['com.tcl.tv.plus','com.tcl.suspension'],
+  net:['com.goodtoolapps.zeus'],
+};
+const APP_GLYPH={'com.prism.music.tv':'prism','org.videolan.vlc':'cone','org.smarttube.stable':'tvplay','io.gh.reisxd.tizentube.cobalt':'hexplay',
+  'org.xbmc.kodi':'diamonds','com.stremio.one':'diamondplay','com.streamflixreborn.streamflix':'streams','tv.pluto.android':'planet','com.tubitv':'popcorn',
+  'com.google.android.videos':'clapper','com.tcl.ui_mediaCenter':'folderplay','com.tcl.tv.plus':'tvplus','com.android.vending':'bag','com.tcl.suspension':'sliders',
+  'com.tcl.smartalexa':'ring','com.universal.manager':'installer','com.wolf.google.lm':'grid','org.localsend.localsend_app':'rings','com.goodtoolapps.zeus':'search'};
+let ARR=store.get('arr',null),moving=null;
+const kindCat=a=>a.cat==='game'?'app':(APP_CATS.includes(a.cat)?a.cat:'app');
+function catOf(a){if(ARR)for(const k of APP_CATS)if((ARR[k]||[]).includes(a.pkg))return k;
+  for(const k of APP_CATS)if(DEFAULT_ARR[k].includes(a.pkg))return k;return kindCat(a)}
+function appsIn(apps,k){const order=(ARR&&ARR[k])||DEFAULT_ARR[k],at=a=>{const i=order.indexOf(a.pkg);return i<0?1e4:i};
+  return apps.filter(a=>!hidden.has(a.pkg)&&catOf(a)===k).sort((x,y)=>at(x)-at(y)||(names[x.pkg]||x.label).localeCompare(names[y.pkg]||y.label))}
+function glyphFor(pkg){const g=glyphs[pkg];if(g)return g==='own'?'':g;return S.icons?'':(APP_GLYPH[pkg]||'')}
 function buildCats(){
   if(!HOST)return SAMPLE;
   const apps=hostJSON('apps',[]),inputs=hostJSON('inputs',[]);let live='';try{live=HOST.liveTv()}catch(e){}
-  const app=a=>({t:a.label,d:'Application',img:a.icon,act:'app:'+a.pkg});
-  const by=c=>apps.filter(a=>c.includes(a.cat)).map(app);
+  const app=a=>{const g=glyphFor(a.pkg),o={t:names[a.pkg]||a.label,d:moving===a.pkg?'▲▼ order   ◀▶ category   OK to place':'Application',act:'app:'+a.pkg,pkg:a.pkg};if(g)o.icon=g;else o.img=a.icon;return o};
+  const by=k=>appsIn(apps,k).map(app);
+  ALL_APPS=apps;
   const cats=[
-    {n:'Settings',i:'settings',items:[SAMPLE[0].items[0],SAMPLE[0].items[1],SAMPLE[0].items[2],it('TV settings','Picture, sound and system','settings','sys:tv'),it('About','XMB home screen · layout and motion from OpenXMB','info','msg:XMB home screen · layout and motion from OpenXMB (GPL-3.0)')]},
-    {n:'Music',i:'music',items:by(['music'])},
-    {n:'Video',i:'video',items:by(['video','game'])},
-    {n:'TV',i:'tv',items:[...(live?[it('Live TV','Channels','tv','app:'+live)]:[]),...inputs.map(x=>it(x.label,'Input','input','input:'+x.id))]},
-    {n:'Network',i:'net',items:[...by(['net']),it('Wi-Fi settings','System','wifi','sys:wifi')]},
+    {n:'Settings',i:'settings',items:[SAMPLE[0].items[0],SAMPLE[0].items[1],SAMPLE[0].items[2],it('Background animation','Turn off if the screen feels slow','video','choice:anim'),it('App icons','XMB glass or original colours','photo','choice:icons'),it('Seasonal touches','Snow, lights, petals… with the month theme','star','choice:deco'),it('Hidden apps','Show an app you hid again','folder','unhide:'),it('App order','Back to the organised order','grid','resetarr:'),it('TV settings','Picture, sound and system','settings','sys:tv'),it('About','XMB home screen · layout and motion from OpenXMB','info','msg:XMB home screen · layout and motion from OpenXMB (GPL-3.0)')]},
+    {k:'music',n:'Music',i:'music',items:by('music')},
+    {k:'video',n:'Video',i:'video',items:by('video')},
+    {k:'app',n:'Apps',i:'grid',items:by('app')},
+    {k:'tv',n:'TV',i:'tv',items:[...(live?[it('Live TV','Channels','tv','app:'+live)]:[]),...by('tv').slice(0,1),...inputs.map(x=>it(x.label,'Input','input','input:'+x.id)),...by('tv').slice(1)]},
+    {k:'net',n:'Network',i:'net',items:[...by('net'),it('Wi-Fi settings','System','wifi','sys:wifi')]},
   ];
-  return cats.filter(c=>c.items.length);
+  return cats.filter(c=>c.items.length||(moving&&c.k));
 }
-const CATS=buildCats();
-const CHOICES={theme:{list:THEMES,key:'theme',sk:'theme2',sw:true},night:{list:[{n:'Off'},{n:'On'}],key:'night'},clock:{list:[{n:'24-hour  (7/12 14:05)'},{n:'12-hour  (7/12 2:05 PM)'}],key:'clock'}};
+let uiUntil=1e12,bgDirty=true;const BG_MS=33;
+setTimeout(()=>{uiUntil=performance.now()+500},1500);
+let CATS=buildCats();
+const CHOICES={opt:{list:[],key:'opt'},icons:{list:[{n:'XMB glass (colour when selected)'},{n:'Original colours'}],key:'icons',sk:'iconstyle'},deco:{list:[{n:'On (follows the month theme)'},{n:'Off'}],key:'deco'},anim:{list:[{n:'On'},{n:'Off (still background)'}],key:'anim'},theme:{list:THEMES,key:'theme',sk:'theme2',sw:true},night:{list:[{n:'Off'},{n:'On'}],key:'night'},clock:{list:[{n:'24-hour  (7/12 14:05)'},{n:'12-hour  (7/12 2:05 PM)'}],key:'clock'}};
 
 // ---------- state, mirroring main_menu ----------
 let sel=Math.min(store.get('cat',2),CATS.length-1),lastSel=sel,catStart=0;
-const itemSel=CATS.map(()=>0),itemPrev=CATS.map(()=>0),itemStart=CATS.map(()=>0);
+let itemSel=CATS.map(()=>0),itemPrev=CATS.map(()=>0),itemStart=CATS.map(()=>0);
 let choice=null; // {k, idx, last, tSel, tOpen}
 
 // ---------- DOM, built once ----------
 const X=$('#xmb');
-X.innerHTML=CATS.map((c,i)=>`<div class="ab ico" id="c${i}">${svg(c.i)}</div><div class="ab txt" id="cl${i}" style="font-size:24px">${c.n}</div>`).join('')+
- CATS.map((c,i)=>c.items.map((e,j)=>`<div class="ab ico${e.img?' app':''}" id="i${i}_${j}">${e.img?`<img alt="" src="${e.img}">`:svg(e.icon)}</div><div class="ab txt" id="l${i}_${j}"></div><div class="ab txt" id="d${i}_${j}" style="font-size:22px"></div>`).join('')).join('');
+// XMB glass icons: a soft grey-white copy of each app icon, baked once; the colour copy fades in on focus
+function glassify(img){const s=new Image();s.onload=()=>{const n=Math.min(144,s.naturalWidth||144),c=document.createElement('canvas');c.width=c.height=n;
+  const x=c.getContext('2d');x.drawImage(s,0,0,n,n);const d=x.getImageData(0,0,n,n),p=d.data;
+  for(let i=0;i<p.length;i+=4){const l=.3*p[i]+.59*p[i+1]+.11*p[i+2],v=Math.min(255,70+l*.8);p[i]=v-4;p[i+1]=v;p[i+2]=Math.min(255,v+10)}
+  x.putImageData(d,0,0);img.src=c.toDataURL()};s.src=img.src}
 const el=id=>document.getElementById(id);
-const cat=CATS.map((c,i)=>({ic:el('c'+i),lb:el('cl'+i),items:c.items.map((e,j)=>({ic:el(`i${i}_${j}`),lb:el(`l${i}_${j}`),ds:el(`d${i}_${j}`),e}))}));
+let cat;
+function buildDOM(){
+X.innerHTML=CATS.map((c,i)=>`<div class="ab ico" id="c${i}">${svg(c.i)}</div><div class="ab txt" id="cl${i}" style="font-size:24px">${c.n}</div>`).join('')+
+ CATS.map((c,i)=>c.items.map((e,j)=>`<div class="ab ico${e.img?' app':''}" id="i${i}_${j}">${e.img?(S.icons?`<img alt="" src="${e.img}">`:`<img class="g" alt="" src="${e.img}"><img class="c" alt="" src="${e.img}">`):svg(e.icon)}</div><div class="ab txt" id="l${i}_${j}"></div><div class="ab txt" id="d${i}_${j}" style="font-size:22px"></div>`).join('')).join('');
+X.querySelectorAll('img.g').forEach(glassify);
+cat=CATS.map((c,i)=>({ic:el('c'+i),lb:el('cl'+i),items:c.items.map((e,j)=>({ic:el(`i${i}_${j}`),lb:el(`l${i}_${j}`),ds:el(`d${i}_${j}`),e}))}));
 cat.forEach(c=>c.items.forEach(o=>{o.lb.textContent=o.e.t;o.ds.textContent=o.e.d}));
-const place=(n,x,y,a)=>{n.style.transform=`translate(${x}px,${y}px)`;n.style.opacity=a};
-const box=(n,cx,cy,ext,a)=>{n.style.width=n.style.height=ext+'px';place(n,cx-ext/2,cy-ext/2,a)};
-const baseline=(n,x,b,size,a,centered)=>{if(n._s!==size){n.style.fontSize=size+'px';n._s=size}const w=centered?n.offsetWidth/2:0;place(n,x-w,b-size*.78,a)};
-const hideAll=c=>c.items.forEach(o=>{o.ic.style.opacity=0;o.lb.style.opacity=0;o.ds.style.opacity=0});
+}
+buildDOM();
+// After a move: the lists again, the same category and app chosen
+function rebuild(k,pkg){CATS=buildCats();itemSel=CATS.map(()=>0);itemPrev=CATS.map(()=>0);itemStart=CATS.map(()=>0);
+  const ci=Math.max(0,CATS.findIndex(c=>c.k===k));sel=lastSel=Math.min(ci,CATS.length-1);
+  const j=CATS[sel].items.findIndex(e=>e.pkg===pkg);if(j>=0)itemSel[sel]=itemPrev[sel]=j;buildDOM();uiUntil=performance.now()+500}
+
+// Writes only what changed; a hidden item leaves drawing altogether (visibility), not just goes transparent: the
+// WebView then doesn't composite a hundred empty layers on every frame of a move.
+const setT=(n,t,a)=>{const o=String(a);if(n._o!==o){n.style.opacity=o;n._o=o;const v=a>0?'':'hidden';if(n._v!==v){n.style.visibility=v;n._v=v}}if(a>0&&n._t!==t){n.style.transform=t;n._t=t}};
+const place=(n,x,y,a)=>setT(n,`translate(${x}px,${y}px)`,a);
+// Icons keep one size (the focused size) and shrink by transform: no layout or redrawing of the glass glyphs and their
+// shadows on every frame of a move, as resizing them did.
+const BOX=180;
+const box=(n,cx,cy,ext,a)=>{if(!n._b){n.style.width=n.style.height=BOX+'px';n._b=1}setT(n,`translate(${cx-BOX/2}px,${cy-BOX/2}px) scale(${(ext/BOX).toFixed(4)})`,a)};
+// A centred label's width is measured once per size (reading it every frame forced a layout each frame).
+const baseline=(n,x,b,size,a,centered)=>{if(n._s!==size){n.style.fontSize=size+'px';n._s=size;n._w=undefined}let w=0;if(centered){if(n._w===undefined)n._w=n.offsetWidth/2;w=n._w}place(n,x-w,b-size*.78,a)};
+const hide=n=>setT(n,n._t,0);
+const hideAll=c=>c.items.forEach(o=>{hide(o.ic);hide(o.lb);hide(o.ds)});
 
 function slotY(i,s){if(i===s)return K.itemFocusY;if(i<s)return 120-(s-i-1)*K.itemPitch;return K.itemFocusY+K.selToNext+(i-s)*K.itemPitch}
 
@@ -168,13 +246,13 @@ function rail(ci,selItem,prevItem,t,shift,am,secs){
   const e=easeOutCubic(t);
   cat[ci].items.forEach((o,i)=>{
     const y=slotY(i,prevItem)+(slotY(i,selItem)-slotY(i,prevItem))*e;
-    if(am<=0||y<-80||y>1160){o.ic.style.opacity=o.lb.style.opacity=o.ds.style.opacity=0;return}
+    if(am<=0||y<-80||y>1160){hide(o.ic);hide(o.lb);hide(o.ds);return}
     const f=i===selItem,ext=f?K.itemActiveExt:K.itemInactiveExt,a=(f?K.focusAlpha:K.inactiveAlpha)*am;
     box(o.ic,K.itemIconX+shift,y,ext,a);if(o.ic._on!==f){o.ic.classList.toggle('on',f);o.ic._on=f}
-    o.lb.style.color=f?'#fff':'rgb(235,235,235)';
+    if(o.lb._f!==f){o.lb.style.color=f?'#fff':'rgb(235,235,235)';o.lb._f=f}
     baseline(o.lb,K.itemLabelX+shift,y+(f?3:11),f?K.itemActiveSize:K.itemInactiveSize,a);
-    const g=f?pulse(secs):0;o.lb.style.textShadow=g?`0 0 ${(8*g).toFixed(1)}px rgba(255,255,255,${(.55*g).toFixed(2)})`:'none';
-    if(f)baseline(o.ds,K.itemLabelX+shift,y+32,22,a*.82);else o.ds.style.opacity=0;
+    const g=f?pulse(secs):0,ts=g?`0 0 ${(8*g).toFixed(1)}px rgba(255,255,255,${(.55*g).toFixed(2)})`:'none';if(o.lb._ts!==ts){o.lb.style.textShadow=ts;o.lb._ts=ts}
+    if(f)baseline(o.ds,K.itemLabelX+shift,y+32,22,a*.82);else hide(o.ds);
   });
 }
 
@@ -183,7 +261,7 @@ function renderUI(now){
   cat.forEach((c,i)=>{
     const act=i===sel,cx=K.catActiveX+(i-vis)*K.catSpacing,cy=K.catBaseY+(act?-10:0);
     box(c.ic,cx,cy,act?K.catActiveExt:K.catInactiveExt,act?.9:.85);if(c.ic._on!==act){c.ic.classList.toggle('on',act);c.ic._on=act}
-    if(act)baseline(c.lb,cx,K.catLabelY+18,24,.95,true);else c.lb.style.opacity=0;
+    if(act)baseline(c.lb,cx,K.catLabelY+18,24,.95,true);else hide(c.lb);
   });
   cat.forEach((c,i)=>{if(i!==sel&&i!==lastSel)hideAll(c)});
   if(sel!==lastSel&&cl<1){
@@ -215,9 +293,9 @@ function renderChoice(now,secs){
   if(choice.idx<choice.first)choice.first=choice.idx;if(choice.idx>=choice.first+cap)choice.first=choice.idx-cap+1;
   c.list.forEach((item,i)=>{
     const r=document.getElementById('r'+i),sw=document.getElementById('s'+i),slot=i-choice.first;
-    if(slot<0||slot>=cap){r.style.opacity=0;if(sw)sw.style.opacity=0;return}
+    if(slot<0||slot>=cap){hide(r);if(sw)sw.style.opacity=0;return}
     const y=top+asc+slot*rowH,f=1-Math.min(1,Math.abs(i-s)),e=smooth(f),focused=i===choice.idx;
-    if(sw&&!focused){r.style.opacity=0;sw.style.opacity=1;sw.style.transform=`translate(1340px,${y-asc}px)`;return}
+    if(sw&&!focused){hide(r);sw.style.opacity=1;sw.style.transform=`translate(1340px,${y-asc}px)`;return}
     if(sw)sw.style.opacity=0;
     baseline(r,1340,y,24+4*e,.84+.16*e);
     const g=focused?pulse(secs):0;r.style.textShadow=g?`0 0 ${(8*g).toFixed(1)}px rgba(255,255,255,${(.55*g).toFixed(2)})`:'none';
@@ -228,16 +306,43 @@ function renderChoice(now,secs){
 let msgT;function msg(t){const m=$('#msg');m.textContent=t;m.style.opacity=1;clearTimeout(msgT);msgT=setTimeout(()=>m.style.opacity=0,2400)}
 function selectCat(n){if(n<0||n>=CATS.length||n===sel)return;lastSel=sel;sel=n;catStart=performance.now();store.set('cat',sel)}
 function selectItem(d){const n=itemSel[sel]+d;if(n<0||n>=CATS[sel].items.length)return;itemPrev[sel]=itemSel[sel];itemSel[sel]=n;itemStart[sel]=performance.now()}
+function pickFrom(list,pick){CHOICES.opt.list=list.map(n=>({n}));CHOICES.opt.pick=pick;S.opt=0;openChoice('opt')}
+function setHidden(){store.set('hidden',[...hidden]);try{HOST.reload()}catch(e){location.reload()}}
+const GLYPH_CHOICES=[['App\'s own icon',''],['Prism','prism'],['Cone','cone'],['TV with play','tvplay'],['Play hexagon','hexplay'],['Diamonds','diamonds'],['Play diamond','diamondplay'],['Streams','streams'],['Planet','planet'],['Popcorn','popcorn'],['Clapperboard','clapper'],['Folder with play','folderplay'],['TV plus','tvplus'],['Store bag','bag'],['Sliders','sliders'],['Speech ring','ring'],['Installer','installer'],['Grid','grid'],['Rings','rings'],['Compass','search'],['Play','play'],['Film','film'],['Music disc','disc'],['Music note','music'],['Game','game'],['Photo','photo'],['TV','tv'],['Cast','cast'],['Globe','net'],['Folder','folder'],['Download','download'],['Chat','chat'],['Star','star'],['Heart','heart'],['Settings','settings']];
+function reloadPage(){try{HOST.reload()}catch(e){location.reload()}}
+function options(){const e=CATS[sel].items[itemSel[sel]];if(!e||!e.pkg)return;const pkg=e.pkg;
+  pickFrom(['Move','Rename','Change icon','Hide from home','Cancel'],i=>{
+    if(i===0){moving=pkg;rebuild(CATS[sel].k,pkg);return}i--;
+    if(i===0){try{HOST.rename(pkg,e.t)}catch(err){msg('Renaming needs the TV launcher')}}
+    else if(i===1)pickFrom(GLYPH_CHOICES.map(g=>g[0]),k=>{const g=GLYPH_CHOICES[k][1];glyphs[pkg]=g||'own';store.set('glyphs',glyphs);reloadPage()});
+    else if(i===2){hidden.add(pkg);setHidden()}})}
+window.xmbRenamed=(pkg,name)=>{if(name)names[pkg]=name;else delete names[pkg];store.set('names',names);reloadPage()};
+function unhide(){const list=ALL_APPS.filter(a=>hidden.has(a.pkg));
+  if(!list.length){msg('No hidden apps. Hold OK on an app to hide it.');return}
+  pickFrom(list.map(a=>'Show '+(names[a.pkg]||a.label)),i=>{hidden.delete(list[i].pkg);setHidden()})}
+function lists(){const o={};for(const k of APP_CATS){const c=CATS.find(x=>x.k===k);o[k]=c?c.items.filter(e=>e.pkg).map(e=>e.pkg):[]}
+  if(ARR)for(const k of APP_CATS)for(const p of (ARR[k]||[]))if(hidden.has(p)&&!o[k].includes(p))o[k].push(p);return o}
+function moveAct(cmd){const k=CATS[sel].k,L=lists(),list=L[k]||[],i=list.indexOf(moving);
+  if(cmd==='up'||cmd==='down'){const j=i+(cmd==='up'?-1:1);if(i<0||j<0||j>=list.length)return;[list[i],list[j]]=[list[j],list[i]]}
+  else if(cmd==='left'||cmd==='right'){const ki=APP_CATS.indexOf(k)+(cmd==='left'?-1:1);if(ki<0||ki>=APP_CATS.length)return;
+    const nk=APP_CATS[ki];list.splice(i,1);L[nk].splice(Math.min(Math.max(i,0),L[nk].length),0,moving);ARR=L;store.set('arr',ARR);rebuild(nk,moving);return}
+  else{const p=moving;moving=null;rebuild(k,p);msg('Placed');return}
+  ARR=L;store.set('arr',ARR);rebuild(k,moving)}
 function activate(){const e=CATS[sel].items[itemSel[sel]],[k,a]=e.act.split(/:(.*)/);
+ if(k==='unhide'){unhide();return}
+ if(k==='resetarr'){pickFrom(['Reset the app order','Cancel'],i=>{if(i===0){ARR=null;store.set('arr',null);rebuild(CATS[sel].k,null);msg('Apps organised again')}});return}
  if(HOST&&k==='app'){HOST.launch(a);return}if(HOST&&k==='input'){HOST.input(a);return}if(HOST&&k==='sys'){HOST.settings(a);return}
  if(k==='choice')openChoice(a);else if(k==='msg')msg(a);else msg(`Opening ${a}… (the Android version launches the real app)`)}
-function act(cmd){
+function act(cmd){uiUntil=performance.now()+450;
+  if(moving&&!choice){moveAct(cmd);return}
   if(choice){const c=CHOICES[choice.k],n=c.list.length;
     if(cmd==='up'||cmd==='down'){const ni=choice.idx+(cmd==='up'?-1:1);if(ni>=0&&ni<n){choice.last=choice.idx;choice.idx=ni;choice.tSel=performance.now()}}
-    else if(cmd==='ok'){S[c.key]=choice.idx;store.set(c.sk||c.key,choice.idx);closeChoice();tick();gradAt=-1e9;}
+    else if(cmd==='ok'&&c.pick){const i=choice.idx,f=c.pick;closeChoice();f(i)}
+    else if(cmd==='ok'){const was=S[c.key];S[c.key]=choice.idx;store.set(c.sk||c.key,choice.idx);closeChoice();tick();gradAt=-1e9;bgDirty=true;
+      if(c.key==='icons'&&was!==choice.idx)reloadPage();if(c.key==='deco'||c.key==='theme')fxInit()}
     else if(cmd==='back'||cmd==='left')closeChoice();
     return}
-  ({left:()=>selectCat(sel-1),right:()=>selectCat(sel+1),up:()=>selectItem(-1),down:()=>selectItem(1),ok:activate,back:()=>{}})[cmd]?.();
+  ({left:()=>selectCat(sel-1),right:()=>selectCat(sel+1),up:()=>selectItem(-1),down:()=>selectItem(1),ok:activate,menu:options,back:()=>{}})[cmd]?.();
 }
 
 // ---------- input: OpenXMB ButtonTiming (450 ms first repeat, 180 ms after) ----------
@@ -319,7 +424,7 @@ function sample(secs){
     P.opacity,P.sizeBase,P.sizeVar,P.flowSpeed, P.posY,P.spreadY,Math.min(P.count,4096),0];
 }
 
-const cv=$('#bg'),gl=cv.getContext('webgl2',{antialias:true,alpha:false,premultipliedAlpha:false});
+const cv=$('#bg'),gl=cv.getContext('webgl2',{antialias:false,alpha:false,premultipliedAlpha:false,powerPreference:'low-power'});
 let ok=!!gl;
 const VS_FULL=`#version 300 es
 out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=vec2(p.x,1.0-p.y);gl_Position=vec4(p*2.0-1.0,0,1);}`;
@@ -372,22 +477,24 @@ precision highp float;in vec2 uv;out vec4 o;uniform sampler2D src;
 vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(0.0031308,c));}
 void main(){o=vec4(srgb(clamp(texture(src,vec2(uv.x,1.0-uv.y)).rgb,0.0,1.0)),1);}`;
 
-let progBG,progW,progOut,ctrlTex,ibo,fbo=null,fboTex=null,linear=false,fw=0,fh=0;
+let progBG,progW,progOut,progCopy,ctrlTex,ibo,fbo=null,fboTex=null,linear=false,fw=0,fh=0,gradTex=null,gradFbo=null,gradKey='';
+const FS_COPY=`#version 300 es
+precision mediump float;in vec2 uv;out vec4 o;uniform sampler2D src;void main(){o=texture(src,vec2(uv.x,1.0-uv.y));}`;
 function sh(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
 function prg(v,f){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,v));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,f));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
   const u={};const n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const a=gl.getActiveUniform(p,i),nm=a.name.replace('[0]','');u[nm]=gl.getUniformLocation(p,nm)}return{p,u}}
 if(ok){try{
-  progBG=prg(VS_FULL,FS_BG);progW=prg(VS_WAVE,FS_WAVE);progOut=prg(VS_OUT,FS_OUT);
+  progBG=prg(VS_FULL,FS_BG);progCopy=prg(VS_FULL,FS_COPY);progW=prg(VS_WAVE,FS_WAVE);progOut=prg(VS_OUT,FS_OUT);
   gl.bindVertexArray(gl.createVertexArray());
   ctrlTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ctrlTex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.R32F,CPN,ROWSN,0,gl.RED,gl.FLOAT,control);
   const idx=[];for(let r=0;r+1<GRID;r++)for(let c=0;c+1<GRID;c++){const a=r*GRID+c,b=a+1,cc=a+GRID,d=cc+1;idx.push(a,b,d,a,d,cc)}
   ibo=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
-  linear=!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float');
+  linear=false;   // the 16-bit linear pass costs a full-screen pass; sRGB is encoded in the shaders instead
 }catch(err){console.error(err);ok=false}}
 if(!ok){document.body.style.background='linear-gradient(#0a1440,#2c59d8 75%,#1a3a9a)'}
 
-function size(){const d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d);
+function size(){const d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d);bgDirty=true;
   if(ok&&linear&&(fw!==cv.width||fh!==cv.height)){fw=cv.width;fh=cv.height;
     if(fboTex)gl.deleteTexture(fboTex);fboTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,fboTex);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,fw,fh,0,gl.RGBA,gl.HALF_FLOAT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -401,9 +508,18 @@ function drawBG(now){
   if(now-gradAt>30000){grad=gradient();gradAt=now;contrast(grad)}
   const secs=reduce?36:(now-t0)/1000+8,enc=linear?0:1;
   const Sv=sample(secs);gl.bindTexture(gl.TEXTURE_2D,ctrlTex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,CPN,ROWSN,gl.RED,gl.FLOAT,control);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,linear?fbo:null);gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);
-  gl.useProgram(progBG.p);gl.uniform3fv(progBG.u.top,grad.top);gl.uniform3fv(progBG.u.bot,grad.bottom);gl.uniform1f(progBG.u.night,grad.night);gl.uniform1f(progBG.u.encode,enc);
-  gl.drawArrays(gl.TRIANGLES,0,3);
+  // The gradient changes every 30 s at most: drawn once into a texture, then only copied each frame
+  const key=[cv.width,cv.height,grad.top,grad.bottom,grad.night.toFixed(3)].join();
+  if(key!==gradKey){gradKey=key;
+    if(!gradTex){gradTex=gl.createTexture();gradFbo=gl.createFramebuffer()}
+    gl.bindTexture(gl.TEXTURE_2D,gradTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,cv.width,cv.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,gradFbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,gradTex,0);
+    gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);
+    gl.useProgram(progBG.p);gl.uniform3fv(progBG.u.top,grad.top);gl.uniform3fv(progBG.u.bot,grad.bottom);gl.uniform1f(progBG.u.night,grad.night);gl.uniform1f(progBG.u.encode,1);
+    gl.drawArrays(gl.TRIANGLES,0,3)}
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);
+  gl.useProgram(progCopy.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,gradTex);gl.uniform1i(progCopy.u.src,0);gl.drawArrays(gl.TRIANGLES,0,3);
   const b=grad.bottom,tint=b.map(v=>mix(Math.min(v*1.6,1),1,.35));
   gl.useProgram(progW.p);gl.uniform4fv(progW.u.S,Sv);gl.uniform2f(progW.u.res,cv.width,cv.height);gl.uniform1f(progW.u.tsec,secs+100);gl.uniform3fv(progW.u.tint,tint);gl.uniform1f(progW.u.encode,enc);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,ctrlTex);gl.uniform1i(progW.u.ctrl,0);
@@ -413,8 +529,116 @@ function drawBG(now){
   if(linear){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.BLEND);gl.useProgram(progOut.p);gl.bindTexture(gl.TEXTURE_2D,fboTex);gl.uniform1i(progOut.u.src,0);gl.drawArrays(gl.TRIANGLES,0,3)}
 }
 
-function frame(now){repeatTick(now);pollPad(now);renderUI(now);if(ok){try{drawBG(now)}catch(err){console.error(err);ok=false}}requestAnimationFrame(frame)}
-document.fonts&&document.fonts.ready.then(()=>cat.forEach(c=>c.lb._s=0));
+// ---------- seasonal touches: a light 2D layer over the wave, with the month theme ----------
+// Drawn in a 960×540 space scaled to the screen's full resolution; glow sprites are made at that resolution too.
+const FX=$('#fx'),fx=FX.getContext('2d');let FXS=1;
+function fxFit(){const d=Math.min(devicePixelRatio||1,2);FX.width=Math.round(innerWidth*d);FX.height=Math.round(innerHeight*d);FXS=FX.width/960;fx.setTransform(FXS,0,0,FX.height/540,0,0)}
+fxFit();addEventListener('resize',()=>{fxFit();bgDirty=true});
+const SEASON=['snow','hearts','sprouts','rain','petals','sun','fireflies','haze','fall','halloween','birthday','xmas'];
+const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+const sprites={};function glow(col,r){const k=col+r+'@'+FXS;if(sprites[k])return sprites[k];const n=Math.max(2,Math.ceil(r*2*FXS)),c=document.createElement('canvas');c.width=c.height=n;
+  const x=c.getContext('2d'),g=x.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);g.addColorStop(0,col);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,n,n);return sprites[k]=c}
+// a glow of diameter d centred on x,y
+const G2=(col,r,x,y,d)=>fx.drawImage(glow(col,r),x-d/2,y-d/2,d,d);
+let season='',parts=[],extra=[],extra2=[],lastFx=0;
+function seasonNow(){if(S.deco)return'';const th=THEMES[S.theme]||THEMES[0];if(th.c)return'';return SEASON[th.m<0?new Date().getMonth():th.m]}
+const FALL=['#e8762c','#c94a28','#f09a3e','#a8341f','#d9a83a','#8a4b23','#e8c547'];
+function mk(kind){const W=960,H=540;
+  switch(kind){
+   case'snow':return{x:rnd(0,W),y:rnd(-H,H),r:rnd(1,3.4),vy:rnd(8,22),sw:rnd(.3,1.2),ph:rnd(0,6),a:rnd(.45,.9),rot:rnd(0,6),vr:rnd(-.6,.6),flake:Math.random()<.35};
+   case'hearts':return{x:rnd(0,W),y:rnd(0,H+H),s:rnd(5,9),vy:-rnd(5,12),sw:rnd(.3,.8),ph:rnd(0,6),a:rnd(.3,.55)};
+   case'sprouts':return{x:rnd(0,W),y:rnd(-H,H),s:rnd(3.5,6),vy:rnd(6,14),rot:rnd(0,6),vr:rnd(-1,1),ph:rnd(0,6),a:rnd(.35,.6),c:pick(['#9fe08a','#6fcf73','#c4f0a0'])};
+   case'rain':return{x:rnd(0,W+200),y:rnd(-H,H),l:rnd(10,20),vy:rnd(220,320),vx:-60,a:rnd(.15,.3)};
+   case'petals':return{x:rnd(0,W+200),y:rnd(-H,H),s:rnd(4,7),vy:rnd(12,24),vx:-rnd(6,16),rot:rnd(0,6),vr:rnd(-2,2),a:rnd(.45,.75),c:pick(['#ffc6d9','#ffb3cc','#fde2ec'])};
+   case'sun':return{x:rnd(0,W),y:rnd(0,H),r:rnd(1,2.5),vy:-rnd(3,8),ph:rnd(0,6),a:rnd(.2,.5)};
+   case'fireflies':return{x:rnd(0,W),y:rnd(H*.35,H),vx:rnd(-6,6),vy:rnd(-4,4),ph:rnd(0,6),f:rnd(.4,1.1)};
+   case'haze':return{x:rnd(0,W),y:rnd(0,H),r:rnd(18,42),vx:rnd(-4,4),vy:rnd(-2,2),a:rnd(.04,.09),c:pick(['rgba(255,220,160,1)','rgba(255,190,140,1)','rgba(255,240,200,1)'])};
+   case'fall':return{x:rnd(0,W),y:rnd(-H,H),s:rnd(7.5,12.5),vy:rnd(14,26),sw:rnd(.4,1.2),rot:rnd(0,6),vr:rnd(-1.2,1.2),fl:rnd(.8,2),ph:rnd(0,6),a:rnd(.65,.9),maple:Math.random()<.55,c:pick(FALL)};
+   case'embers':return{x:rnd(0,W),y:rnd(H*.5,H+H*.5),r:rnd(.8,1.8),vy:-rnd(10,22),sw:rnd(.5,1.5),ph:rnd(0,6),a:rnd(.3,.7)};
+   case'bat':return{x:rnd(-W*.5,W),y:rnd(60,H*.55),s:rnd(6,10),vx:rnd(28,55)*(Math.random()<.5?-1:1),fl:rnd(9,13),ph:rnd(0,6),a:rnd(.55,.8)};
+   case'lantern':return{x:rnd(60,W-60),y:rnd(H*.35,H+260),r:rnd(9,13),vy:-rnd(5,9),sw:rnd(.3,.6),ph:rnd(0,6),a:rnd(.75,.95)};
+   case'mist':return{x:rnd(0,W),y:rnd(H*.78,H+20),r:rnd(60,110),vx:rnd(-5,5),a:rnd(.05,.09)};
+   case'birthday':return{x:rnd(0,W),y:rnd(-H,H),w:rnd(3.5,5.5),h:rnd(7,11),vy:rnd(14,26),sw:rnd(.5,1.5),rot:rnd(0,6),vr:rnd(-3,3),ph:rnd(0,6),a:rnd(.6,.85),c:pick(['#ffb3c7','#ffe08a','#a8e6ff','#c9b6ff','#b6f0c2','#ffc59e'])};
+   case'balloon':return{x:rnd(60,W-60),y:H+rnd(40,600),r:rnd(14,20),vy:-rnd(7,12),sw:rnd(.3,.7),ph:rnd(0,6),a:rnd(.35,.5),c:pick(['#ff9fb8','#ffd36e','#8fd8ff','#c1a7ff'])};
+  }}
+const COUNT={snow:60,hearts:18,sprouts:22,rain:70,petals:30,sun:26,fireflies:24,haze:14,fall:26,halloween:14,birthday:42,xmas:44};
+function fxInit(){season=seasonNow();fx.clearRect(0,0,960,540);
+  const base=season==='xmas'?'snow':season==='halloween'?'embers':season;parts=season?Array.from({length:COUNT[season]},()=>mk(base)):[];
+  extra=season==='halloween'?Array.from({length:6},()=>mk('bat')):season==='birthday'?Array.from({length:4},()=>mk('balloon')):[];
+  extra2=season==='halloween'?[...Array.from({length:4},()=>mk('lantern')),...Array.from({length:5},()=>mk('mist'))]:[];
+  bgDirty=true}
+const MAPLE=[[0,-1],[.18,-.55],[.45,-.72],[.38,-.33],[.86,-.45],[.66,-.1],[.96,.06],[.5,.2],[.56,.46],[.12,.34],[0,.6],[-.12,.34],[-.56,.46],[-.5,.2],[-.96,.06],[-.66,-.1],[-.86,-.45],[-.38,-.33],[-.45,-.72],[-.18,-.55]];
+function leafPath(s){fx.beginPath();fx.moveTo(0,-s);fx.quadraticCurveTo(s*.9,0,0,s);fx.quadraticCurveTo(-s*.9,0,0,-s);fx.fill()}
+function fallLeaf(o){const s=o.s;fx.beginPath();
+  if(o.maple){MAPLE.forEach(([x,y],i)=>i?fx.lineTo(x*s,y*s):fx.moveTo(x*s,y*s));fx.closePath();fx.fill()}
+  else{fx.moveTo(0,-s);fx.bezierCurveTo(s*.75,-s*.55,s*.6,s*.55,0,s*.85);fx.bezierCurveTo(-s*.6,s*.55,-s*.75,-s*.55,0,-s);fx.fill()}
+  fx.strokeStyle='rgba(60,25,10,.45)';fx.lineWidth=.5;fx.beginPath();fx.moveTo(0,-s*.8);fx.lineTo(0,s*1.05);fx.stroke()}
+// A snowflake drawn sharp at full resolution: a round flake, or (bigger ones) six arms with little branches.
+function snowflake(o){fx.fillStyle='#fff';fx.strokeStyle='#fff';
+  if(!o.flake||o.r<2.2){fx.beginPath();fx.arc(o.x,o.y,o.r*.7,0,7);fx.fill();return}
+  const s=o.r*2.1;fx.save();fx.translate(o.x,o.y);fx.rotate(o.rot);fx.lineWidth=.55;fx.lineCap='round';fx.beginPath();
+  for(let k=0;k<6;k++){const a=k*Math.PI/3,c=Math.cos(a),n=Math.sin(a);fx.moveTo(0,0);fx.lineTo(c*s,n*s);
+    const bx=c*s*.55,by=n*s*.55,b=s*.32;for(const d of[-1,1]){const t=a+d*Math.PI/4;fx.moveTo(bx,by);fx.lineTo(bx+Math.cos(t)*b,by+Math.sin(t)*b)}}
+  fx.stroke();fx.restore()}
+function heartPath(s){fx.beginPath();fx.moveTo(0,s*.35);fx.bezierCurveTo(-s*1.1,-s*.35,-s*.45,-s*1.05,0,-s*.45);fx.bezierCurveTo(s*.45,-s*1.05,s*1.1,-s*.35,0,s*.35);fx.fill()}
+function bat(o,t){const s=o.s,f=Math.sin(t*o.fl+o.ph),w=.35+.65*Math.abs(f);fx.save();fx.translate(o.x,o.y+Math.sin(t*1.7+o.ph)*4);if(o.vx<0)fx.scale(-1,1);
+  fx.fillStyle='#1b1324';fx.beginPath();fx.ellipse(0,0,s*.22,s*.42,0,0,7);fx.fill();fx.beginPath();fx.arc(0,-s*.45,s*.17,0,7);fx.fill();
+  for(const d of[-1,1]){fx.beginPath();fx.moveTo(0,-s*.15);fx.quadraticCurveTo(d*s*.6,-s*1.1*w,d*s*1.6,-s*.5*w);
+    fx.quadraticCurveTo(d*s*1.3,-s*.05*w,d*s*1.05,s*.1);fx.quadraticCurveTo(d*s*.85,-s*.12*w,d*s*.62,s*.12);fx.quadraticCurveTo(d*s*.42,-s*.05,0,s*.2);fx.fill()}
+  fx.restore()}
+function lantern(o,t){const r=o.r,fl=.75+.25*Math.sin(t*9+o.ph)*Math.sin(t*5.3);fx.save();fx.translate(o.x,o.y);
+  fx.globalAlpha=o.a*.5*fl;G2('rgba(255,150,40,1)',24,0,0,r*4.2);fx.globalAlpha=o.a;
+  fx.fillStyle='#e87317';for(const[dx,rx]of[[-r*.45,r*.55],[r*.45,r*.55],[0,r*.6]]){fx.beginPath();fx.ellipse(dx,0,rx,r*.8,0,0,7);fx.fill()}
+  fx.fillStyle='rgba(120,50,0,.25)';fx.beginPath();fx.ellipse(0,0,r*.14,r*.78,0,0,7);fx.fill();
+  fx.fillStyle='#5b6b2a';fx.fillRect(-r*.08,-r*1.05,r*.16,r*.32);
+  fx.globalAlpha=o.a*fl;fx.fillStyle='#ffd75a';
+  for(const d of[-1,1]){fx.beginPath();fx.moveTo(d*r*.18,-r*.08);fx.lineTo(d*r*.48,-r*.08);fx.lineTo(d*r*.33,-r*.36);fx.fill()}
+  fx.beginPath();fx.moveTo(-r*.5,r*.15);[[-.32,.32],[-.2,.2],[-.06,.36],[.08,.2],[.2,.34],[.32,.2],[.5,.15],[.32,.5],[-.32,.5]].forEach(([x,y])=>fx.lineTo(x*r,y*r));fx.fill();
+  fx.restore()}
+function step(o,dt,W,H,t){o.y+=(o.vy||0)*dt;o.x+=(o.vx||0)*dt+(o.sw?Math.sin(t*o.sw+o.ph)*o.sw*8*dt:0);if(o.vr)o.rot+=o.vr*dt;
+  if(o.vy>0&&o.y>H+20){o.y=-20;o.x=rnd(0,W+(o.vx?200:0))}if(o.vy<0&&o.y<-30){o.y=H+rnd(20,o.r>8?700:60);o.x=rnd(0,W)}
+  if(o.x<-120)o.x+=W+220;if(o.x>W+220)o.x-=W+320}
+function drawFX(now,moving){
+  if(!season){if(lastFx){fx.clearRect(0,0,960,540);lastFx=0}return}
+  const t=now/1000,dt=moving&&lastFx?Math.min(.1,(now-lastFx)/1000):0,W=960,H=540;lastFx=now;fx.clearRect(0,0,W,H);
+  if(season==='sun'||season==='haze'){fx.globalAlpha=season==='sun'?.55+.05*Math.sin(t*.5):.35;G2('rgba(255,236,170,.9)',160,W-100,10,320);fx.globalAlpha=1}
+  if(season==='halloween'){
+    for(const o of extra2)if(o.r>40){o.x+=o.vx*dt;if(o.x<-120)o.x=W+100;if(o.x>W+120)o.x=-100;fx.globalAlpha=o.a;G2('rgba(150,90,200,1)',110,o.x,o.y,o.r*2)}
+    fx.globalAlpha=.5;G2('rgba(255,240,190,1)',120,W-110,128,190);fx.globalAlpha=.88;fx.fillStyle='#f6efcf';fx.beginPath();fx.arc(W-110,128,24,0,7);fx.fill();
+    fx.fillStyle='rgba(150,135,100,.18)';for(const[x,y,r]of[[-8,-6,6],[7,4,4.5],[-3,9,3.5],[9,-9,3]]){fx.beginPath();fx.arc(W-110+x,128+y,r,0,7);fx.fill()}}
+  for(const o of parts){step(o,dt,W,H,t);
+    switch(season){
+     case'snow':case'xmas':fx.globalAlpha=o.a;snowflake(o);break;
+     case'hearts':fx.globalAlpha=o.a;fx.fillStyle='#ff8fb1';fx.save();fx.translate(o.x,o.y);heartPath(o.s);fx.restore();break;
+     case'sprouts':case'petals':fx.globalAlpha=o.a;fx.fillStyle=o.c;fx.save();fx.translate(o.x,o.y);fx.rotate(o.rot);
+       if(season==='petals'){fx.beginPath();fx.ellipse(0,0,o.s,o.s*.55,0,0,7);fx.fill()}else leafPath(o.s);fx.restore();break;
+     case'fall':fx.globalAlpha=o.a;fx.fillStyle=o.c;fx.save();fx.translate(o.x,o.y);fx.rotate(o.rot);fx.scale(.35+.65*Math.abs(Math.cos(t*o.fl+o.ph)),1);fallLeaf(o);fx.restore();break;
+     case'rain':fx.globalAlpha=o.a;fx.strokeStyle='#dfefff';fx.lineWidth=1.2;fx.beginPath();fx.moveTo(o.x,o.y);fx.lineTo(o.x-o.l*.25,o.y+o.l);fx.stroke();break;
+     case'sun':fx.globalAlpha=o.a*(.6+.4*Math.sin(t*1.3+o.ph));G2('rgba(255,214,120,1)',8,o.x,o.y,o.r*6);break;
+     case'fireflies':o.vx+=Math.sin(t*.7+o.ph)*2*dt;o.vy+=Math.cos(t*.9+o.ph)*2*dt;if(o.y<H*.3)o.vy=Math.abs(o.vy);if(o.y>H-10)o.vy=-Math.abs(o.vy);
+       fx.globalAlpha=Math.max(0,Math.sin(t*o.f+o.ph))*.8;G2('rgba(214,255,120,1)',10,o.x,o.y,16);break;
+     case'haze':fx.globalAlpha=o.a;G2(o.c,40,o.x,o.y,o.r*2);break;
+     case'halloween':fx.globalAlpha=o.a*(.5+.5*Math.sin(t*3+o.ph));G2('rgba(255,150,60,1)',8,o.x,o.y,o.r*5);break;
+     case'birthday':fx.globalAlpha=o.a;fx.fillStyle=o.c;fx.save();fx.translate(o.x,o.y);fx.rotate(o.rot);fx.fillRect(-o.w/2,-o.h/2,o.w,o.h*Math.abs(Math.cos(t*2+o.ph)));fx.restore();break;
+    }}
+  if(season==='halloween'){for(const o of extra2)if(o.r<40){step(o,dt,W,H,t);lantern(o,t)}
+    for(const o of extra){step(o,dt,W,H,t);fx.globalAlpha=o.a;bat(o,t)}}
+  else for(const o of extra){step(o,dt,W,H,t);
+    fx.globalAlpha=o.a;fx.strokeStyle='rgba(255,255,255,.5)';fx.lineWidth=.6;fx.beginPath();fx.moveTo(o.x,o.y+o.r*1.2);fx.quadraticCurveTo(o.x+3*Math.sin(t+o.ph),o.y+o.r*2.5,o.x,o.y+o.r*4);fx.stroke();
+    fx.fillStyle=o.c;fx.beginPath();fx.ellipse(o.x,o.y,o.r*.85,o.r,0,0,7);fx.fill();fx.globalAlpha=o.a*.8;fx.fillStyle='#fff';fx.beginPath();fx.ellipse(o.x-o.r*.3,o.y-o.r*.4,o.r*.18,o.r*.3,-.5,0,7);fx.fill()}
+  if(season==='xmas'){const cols=['#ff5a5a','#5ad16b','#ffd75a','#6ab8ff'];fx.strokeStyle='rgba(30,40,30,.35)';fx.lineWidth=1;fx.globalAlpha=1;fx.beginPath();
+    for(let i=0;i<=40;i++){const x=i/40*W,y=10+Math.sin(i/40*Math.PI*4)*6+8;i?fx.lineTo(x,y):fx.moveTo(x,y)}fx.stroke();
+    for(let i=0;i<24;i++){const u=(i+.5)/24,x=u*W,y=10+Math.sin(u*Math.PI*4)*6+12,c=cols[i%4],tw=.5+.5*Math.sin(t*1.6+i*1.9);
+      fx.globalAlpha=.3+.35*tw;G2(c,12,x,y+3,22);fx.globalAlpha=.75+.25*tw;fx.fillStyle=c;fx.beginPath();fx.ellipse(x,y+3,2.6,3.6,0,0,7);fx.fill();
+      fx.fillStyle='rgba(40,40,40,.6)';fx.fillRect(x-1.6,y-2.2,3.2,2.2)}}
+  fx.globalAlpha=1}
+fxInit();
+let lastBG=-1e9;
+function frame(now){repeatTick(now);pollPad(now);
+  if(now<uiUntil||choice){renderUI(now)}
+  if(bgDirty||(!S.anim&&now-lastBG>=BG_MS)){bgDirty=false;lastBG=now;if(ok){try{drawBG(S.anim?36000:now)}catch(err){console.error(err);ok=false}}drawFX(now,!S.anim)}
+  requestAnimationFrame(frame)}
+document.fonts&&document.fonts.ready.then(()=>{cat.forEach(c=>{c.lb._s=0;c.lb._w=undefined});uiUntil=performance.now()+100});
 window.xmbKey=c=>act(c);
 window.xmbHome=()=>{if(choice)closeChoice()};
 if(HOST)$('#note').style.display='none';

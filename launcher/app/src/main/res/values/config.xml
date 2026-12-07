@@ -35,7 +35,7 @@
     </string-array>
 
     <!-- The TV's Live TV / tuner app, offered at the end of the Inputs menu. Leave empty to omit. -->
-    <string name="live_tv_package" translatable="false">com.mediatek.wwtv.tvcenter</string>
+    <string name="live_tv_package" translatable="false">com.tcl.tv</string>
 
     <!-- Open the Live TV app above the first time Home comes up after the TV is switched on, for sets that are
          mostly used for broadcast TV. Once per boot: Home after that stays Home. Can also be set with
@@ -249,6 +249,8 @@
          where the firmware hands KEYCODE_GUIDE (172) to the stock launcher and no app ever receives it. Leave empty
          to omit. -->
     <string-array name="app_keys" translatable="false">
+        <!-- This TCL G08: 190:io.gh.reisxd.tizentube.cobalt made the YouTube button open TizenTube, but the key
+             helper it needs made held volume step once per press; the owner kept the volume ramp (7 Dec 2026). -->
     </string-array>
 
     <!-- Package of the stock launcher, for TVs whose firmware turns it back on after it was disabled. XGIMI's
@@ -550,7 +552,7 @@
     <!-- XMB home screen: replaces the tile grid with a cross-media bar (categories across, apps down) drawn by
          XmbHome in a WebView from assets/xmb/index.html, with the TV's real apps and HDMI inputs. Off by default;
          themes/xmb sets "xmb_home": true. The Home intent filters, Home guard and install scripts are unchanged. -->
-    <bool name="xmb_home">false</bool>
+    <bool name="xmb_home">true</bool>
     <!-- The clock screensaver (Home idle clock and the system screensaver) over Home's wallpaper instead of black with
          a coloured glow. The clock still moves every minute. Can also be set with "clock_wallpaper" in a theme. -->
     <bool name="clock_wallpaper">false</bool>
