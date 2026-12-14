@@ -26,16 +26,24 @@ A pushed theme can also turn it on or off without a rebuild, with `"xmb_home": t
 | Hold OK, or Menu | On an app: Move, Rename, Change icon (a glass glyph), Hide from home |
 | While moving | Up / Down reorder, Left / Right carry the app to the next category, OK (or Back) puts it down |
 
-Settings holds Theme (Classic blue, the monthly colour or any month), Date and time format, Night dimming,
-Sounds (clicks as you move, a chime on OK, a soft tone at the end of a list; made in the page, no sound files), Startup intro
+Settings holds Theme (Classic blue, the Frutiger Aero aquarium, the monthly colour or any month), Date and time format, Night dimming,
+Sounds (Aero: soft glass taps and droplets, all in E major pentatonic; Classic: the first clicks and chime; or Off; made in the page,
+no sound files), Startup intro
 (a short light-and-chord intro the first time Home opens after the TV restarts, from Android's boot count; any key skips it),
 Background animation (switch the wave off on a slow TV), App icons (XMB glass: each known app has its own white glass glyph, drawn
-for this page; other apps get a grey-white copy of their icon that turns colour when selected; or the original colours),
-App order (back to the organised order), Seasonal touches, Hidden apps (show a hidden app again), TV
-settings and About.
+for this page; other apps get a grey-white copy of their icon that turns colour when selected; the original colours; or Aero gloss,
+the glass glyphs with an aqua tint, a stronger shine and a small reflection), Seasonal touches, Decoration style (8-bit or Smooth),
+Aquarium life (Lively, Calm, or Still water with no fish), Hidden apps (show a hidden app again), App order (back to the organised
+order), TV settings and About.
 
-With the "Original (changes each month)" theme, or a single month, Seasonal touches adds a light layer over the
-wave, drawn at the screen's full resolution: January snow, February hearts, March green leaves, April rain, May blossom petals, June sun glow, July
+The **Frutiger Aero aquarium** theme swaps the wave for a bright, glossy tank: sunlit water, schools of round toy-like fish, swaying
+plants, sand and bubbles, every object drawn once at load and lit from the top left. Night dimming darkens it too, and Background
+animation off leaves one still frame.
+
+With the "Original (changes each month)" theme, a single month, or the aquarium (which follows the calendar month), Seasonal
+touches adds a layer over the background. In the 8-bit style (the default) every decoration is a hand-made sprite on a 320 × 180
+pixel canvas in a fixed 16-colour palette, moving in steps at 12 frames a second; the Smooth style is the original layer, drawn at
+the screen's full resolution: January snow, February hearts, March green leaves, April rain, May blossom petals, June sun glow, July
 fireflies, August warm haze, September falling maple and autumn leaves, October Halloween (full moon, bats, floating jack-o'-lanterns, embers
 and a low purple mist), November birthday confetti
 and balloons, December snow and coloured lights. Classic blue has none. Apps start in an organised order kept in the page (`DEFAULT_ARR`, with each app's glyph in `APP_GLYPH`); Move changes
@@ -55,6 +63,10 @@ The page draws the wave with WebGL at the screen's full resolution and 30 frames
 drawn once into a texture and copied each frame (it changes every 30 seconds at most), and the menu is redrawn only
 while it moves. On a TCL G08 (Mali-G52) the median frame went from 150 ms to 19 ms. If it still feels slow,
 turn Settings > Background animation off.
+
+Three review pages open from the same file in a browser: `index.html#aquarium-parts` (every aquarium object, large),
+`index.html#sprites` (every 8-bit sprite and frame at 8×) and `index.html#sounds` (each sound on a button or keys 1–8, Aero or
+Classic).
 
 ## Licence
 
