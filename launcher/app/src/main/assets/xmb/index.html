@@ -147,7 +147,7 @@ function nightBlend(hr){hr=((hr%24)+24)%24;if(hr>=16.5&&hr<=20.5)return(hr-16.5)
 const THEMES=[{n:'Classic blue',c:[[222,.92,.42],[226,.9,.5]]},{n:'Frutiger Aero aquarium',aq:true},{n:'Original (changes each month)',m:-1},...MONTHS.map((n,i)=>({n,m:i}))];
 // theme2 is an index: the aquarium came in at 1, so a theme saved before it moves up one (once)
 if(store.get('themev',0)<1){const t=store.get('theme2',0);if(t>=1)store.set('theme2',t+1);store.set('themev',1)}
-const S={theme:store.get('theme2',0),clock:store.get('clock',0),night:store.get('night',0),anim:store.get('anim',0),icons:store.get('iconstyle',0),deco:store.get('deco',0),dstyle:store.get('decostyle',0),fish:store.get('fish',0),snd:store.get('snd',0),intro:store.get('intro',0),opt:0};
+const S={theme:store.get('theme2',0),clock:store.get('clock',0),night:store.get('night',0),anim:store.get('anim',0),icons:store.get('iconstyle',0),deco:store.get('deco',0),dstyle:store.get('decostyle',0),fish:store.get('fish',0),snd:store.get('snd2',store.get('snd',0)===1?2:0),intro:store.get('intro',0),opt:0};
 const names=store.get('names',{}),glyphs=store.get('glyphs',{});
 const hidden=new Set(store.get('hidden',[]));
 function gradient(){const d=new Date(),th=THEMES[S.theme]||THEMES[0],m=th.m<0?d.getMonth():th.m;
@@ -207,7 +207,7 @@ function buildCats(){
 let uiUntil=1e12,bgDirty=true;const BG_MS=33;
 setTimeout(()=>{uiUntil=performance.now()+500},1500);
 let CATS=buildCats();
-const CHOICES={opt:{list:[],key:'opt'},snd:{list:[{n:'On'},{n:'Off'}],key:'snd'},intro:{list:[{n:'On (after the TV restarts)'},{n:'Off'}],key:'intro'},icons:{list:[{n:'XMB glass (colour when selected)'},{n:'Original colours'}],key:'icons',sk:'iconstyle'},deco:{list:[{n:'On (follows the month theme)'},{n:'Off'}],key:'deco'},anim:{list:[{n:'On'},{n:'Off (still background)'}],key:'anim'},theme:{list:THEMES,key:'theme',sk:'theme2',sw:true},night:{list:[{n:'Off'},{n:'On'}],key:'night'},clock:{list:[{n:'24-hour  (7/12 14:05)'},{n:'12-hour  (7/12 2:05 PM)'}],key:'clock'}};
+const CHOICES={opt:{list:[],key:'opt'},snd:{list:[{n:'Aero (new)'},{n:'Classic (current)'},{n:'Off'}],key:'snd',sk:'snd2'},intro:{list:[{n:'On (after the TV restarts)'},{n:'Off'}],key:'intro'},icons:{list:[{n:'XMB glass (colour when selected)'},{n:'Original colours'}],key:'icons',sk:'iconstyle'},deco:{list:[{n:'On (follows the month theme)'},{n:'Off'}],key:'deco'},anim:{list:[{n:'On'},{n:'Off (still background)'}],key:'anim'},theme:{list:THEMES,key:'theme',sk:'theme2',sw:true},night:{list:[{n:'Off'},{n:'On'}],key:'night'},clock:{list:[{n:'24-hour  (7/12 14:05)'},{n:'12-hour  (7/12 2:05 PM)'}],key:'clock'}};
 
 // ---------- state, mirroring main_menu ----------
 let sel=Math.min(store.get('cat',2),CATS.length-1),lastSel=sel,catStart=0;
@@ -327,7 +327,58 @@ const SFX={
   back:()=>{tone(1100,0,.12,.06,'triangle',620)},
   edge:()=>{tone(420,0,.06,.05,'triangle')},
 };
-function sfx(k){if(!S.snd)try{SFX[k]()}catch(e){}}
+// ---------- Aero sounds: glass and small water, all in E major pentatonic, one glass voice, one room ----------
+// Every pitched sound is glass(): two sine partials at 1 : 2.76, a 4 ms attack, an exponential decay and a 1–3 ms
+// band-passed noise tap. Everything goes through one high shelf, one short generated reverb (15% wet), one soft limiter.
+const midi=m=>440*Math.pow(2,(m-69)/12);
+const NOTE={E5:76,Fs5:78,Gs5:80,B5:83,Cs6:85,E6:88,Fs6:90,Gs6:92,B6:95,Cs7:97,E7:100};
+const AERO_BASE=.2,dB=d=>AERO_BASE*Math.pow(10,d/20);   // ok/open is 0 dB
+let AB=null;
+function aeroBus(){const a=ac();if(!a)return null;if(AB)return AB;
+  // the limiter: a soft clip, straight below −6 dBFS, never past about −1 dBFS. (A compressor node starts turned down
+  // and its lookahead flattened the short taps, so the first sound after a restart came out quiet.)
+  const lim=a.createWaveShaper(),cv=new Float32Array(2049);for(let i=0;i<cv.length;i++){const x=i/1024-1,m=Math.abs(x);cv[i]=Math.sign(x)*(m<.5?m:.5+.5*Math.tanh((m-.5)/.5))}
+  lim.curve=cv;lim.oversample='2x';lim.connect(a.destination);
+  const master=a.createGain();master.gain.value=.9;master.connect(lim);
+  const shelf=a.createBiquadFilter();shelf.type='highshelf';shelf.frequency.value=5000;shelf.gain.value=-6;shelf.connect(master);
+  // the room: 0.75 s of decaying, softened noise, made once
+  const len=Math.round(a.sampleRate*.75),ir=a.createBuffer(2,len,a.sampleRate);
+  for(let ch=0;ch<2;ch++){const d=ir.getChannelData(ch);let lp=0;for(let i=0;i<len;i++){lp+=.35*((Math.random()*2-1)-lp);d[i]=lp*Math.pow(1-i/len,3.2)}}
+  const verb=a.createConvolver();verb.buffer=ir;const wet=a.createGain();wet.gain.value=.15;verb.connect(wet);wet.connect(shelf);
+  const dry=a.createGain();dry.gain.value=.85;dry.connect(shelf);
+  const nb=a.createBuffer(1,Math.round(a.sampleRate*.004),a.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=(Math.random()*2-1)*(1-i/nd.length);
+  return AB={a,dry,verb,noise:nb}}
+function aeroOut(g){g.connect(AB.dry);g.connect(AB.verb)}
+// one glass voice; returns its gain so a held key can cut it
+function glass(note,o={}){if(!aeroBus())return null;const a=AB.a,t=a.currentTime+(o.at||0),f=midi(NOTE[note])*Math.pow(2,(o.cents||0)/1200),
+  dur=o.dur||.15,lvl=o.lvl||AERO_BASE,att=o.att||.004,out=a.createGain();out.gain.value=1;aeroOut(out);
+  const part=(mul,amt,d)=>{const os=a.createOscillator(),g=a.createGain();os.type='sine';os.frequency.value=f*mul;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(lvl*amt,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+d);os.connect(g);g.connect(out);os.start(t);os.stop(t+d+.02)};
+  part(1,1,dur);if(o.hi!==0)part(2.76,o.hi||.32,dur*.55);
+  if(o.tap!==0){const n=a.createBufferSource(),bp=a.createBiquadFilter(),g=a.createGain();n.buffer=AB.noise;bp.type='bandpass';bp.frequency.value=7000;bp.Q.value=1.4;
+    g.gain.value=lvl*(o.tap||.5);n.connect(bp);bp.connect(g);g.connect(out);n.start(t)}
+  return out}
+// a small rising sine glide, for droplets and the launch bubble
+function glide(f0,f1,at,d,lvl){if(!aeroBus())return;const a=AB.a,t=a.currentTime+at,os=a.createOscillator(),g=a.createGain();os.type='sine';
+  os.frequency.setValueAtTime(f0,t);os.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(lvl,t+.006);
+  g.gain.setValueAtTime(lvl,t+d*.7);g.gain.exponentialRampToValueAtTime(.0001,t+d+.03);os.connect(g);aeroOut(g);os.start(t);os.stop(t+d+.05)}
+const cents=()=>Math.random()*6-3;
+let moveVoice=null,moveStep=0;
+const AERO={
+  move:()=>{if(moveVoice){const g=moveVoice.gain,t=AB.a.currentTime;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.linearRampToValueAtTime(0,t+.01)}
+    moveVoice=glass(moveStep++%2?'Cs7':'B6',{dur:.09,lvl:dB(-8.5),hi:.25,tap:.35,cents:cents()})},
+  cat:()=>{glass('Gs5',{dur:.2,lvl:dB(-7.7),hi:.3,cents:cents()});glass('Gs6',{dur:.14,lvl:dB(-12),tap:0});glide(1100,1650,.02,.05,dB(-20))},
+  edge:()=>{glass('E5',{dur:.12,lvl:dB(-6.2),hi:0,tap:.25})},
+  ok:()=>{glass('E6',{dur:.14,lvl:dB(0)});glass('B6',{at:.06,dur:.24,lvl:dB(0),hi:.4})},
+  back:()=>{glass('B6',{dur:.1,lvl:dB(-4),hi:.25});glass('Fs6',{at:.05,dur:.14,lvl:dB(-4),hi:.25,tap:.3})},
+  launch:()=>{glide(400,1600,0,.12,dB(-6));glass('E7',{at:.12,dur:.32,lvl:dB(-3),hi:.35})},
+  picker:()=>{glass('E6',{dur:.24,lvl:dB(-6),att:.04,tap:0});glass('Gs6',{dur:.24,lvl:dB(-8),att:.04,tap:0})},
+  intro:()=>{[['E5',0],['B5',.28],['E6',.56],['Gs6',.84],['B6',1.12]].forEach(([n,at])=>glass(n,{at,dur:2.4,lvl:dB(-8),att:.012,hi:.22,tap:.3}));
+    glass('Cs7',{at:1.7,dur:1.6,lvl:dB(-16),tap:0});glass('E7',{at:2,dur:1.5,lvl:dB(-18),tap:0})},
+};
+const CLASSIC_INTRO=()=>{[[196,0],[246.9,.15],[293.7,.3],[392,.45]].forEach(([f,t])=>tone(f,t,3.2,.045,'sine'));tone(1568,1.6,2,.025,'sine');tone(2093,1.9,1.8,.018,'sine')};
+// Aero (0), Classic (1, the first sound set, where launch and lists use its ok) or Off (2)
+function sfx(k){try{if(S.snd===0)AERO[k]();else if(S.snd===1)(k==='intro'?CLASSIC_INTRO:SFX[k]||SFX.ok)()}catch(e){}}
 function selectCat(n){if(n<0||n>=CATS.length||n===sel){sfx('edge');return}sfx('cat');lastSel=sel;sel=n;catStart=performance.now();store.set('cat',sel)}
 function selectItem(d){const n=itemSel[sel]+d;if(n<0||n>=CATS[sel].items.length){sfx('edge');return}sfx('move');itemPrev[sel]=itemSel[sel];itemSel[sel]=n;itemStart[sel]=performance.now()}
 function pickFrom(list,pick){CHOICES.opt.list=list.map(n=>({n}));CHOICES.opt.pick=pick;S.opt=0;openChoice('opt')}
@@ -352,7 +403,7 @@ function moveAct(cmd){const k=CATS[sel].k,L=lists(),list=L[k]||[],i=list.indexOf
     const nk=APP_CATS[ki];list.splice(i,1);L[nk].splice(Math.min(Math.max(i,0),L[nk].length),0,moving);ARR=L;store.set('arr',ARR);rebuild(nk,moving);return}
   else{const p=moving;moving=null;rebuild(k,p);msg('Placed');return}
   ARR=L;store.set('arr',ARR);rebuild(k,moving)}
-function activate(){const e=CATS[sel].items[itemSel[sel]],[k,a]=e.act.split(/:(.*)/);sfx('ok');
+function activate(){const e=CATS[sel].items[itemSel[sel]],[k,a]=e.act.split(/:(.*)/);sfx(HOST&&(k==='app'||k==='input')?'launch':k==='choice'?'picker':'ok');
  if(k==='unhide'){unhide();return}
  if(k==='resetarr'){pickFrom(['Reset the app order','Cancel'],i=>{if(i===0){ARR=null;store.set('arr',null);rebuild(CATS[sel].k,null);msg('Apps organised again')}});return}
  if(HOST&&k==='app'){HOST.launch(a);return}if(HOST&&k==='input'){HOST.input(a);return}if(HOST&&k==='sys'){HOST.settings(a);return}
@@ -377,7 +428,7 @@ const held={};
 function press(src,cmd,t){if(held[src])return;held[src]={cmd,next:t+REPEAT_FIRST};act(cmd)}
 function release(src){delete held[src]}
 function repeatTick(t){for(const k in held){const h=held[k];if(REPEATS[h.cmd]&&t>=h.next){h.next=t+REPEAT_EVERY;act(h.cmd)}}}
-addEventListener('keydown',e=>{const c=KEYMAP[e.key];if(!c)return;e.preventDefault();if(!e.repeat)press('k'+e.key,c,performance.now())});
+addEventListener('keydown',e=>{if(location.hash==='#sounds')return;const c=KEYMAP[e.key];if(!c)return;e.preventDefault();if(!e.repeat)press('k'+e.key,c,performance.now())});
 addEventListener('keyup',e=>release('k'+e.key));
 addEventListener('blur',()=>{for(const k in held)delete held[k]});
 function pollPad(t){
@@ -1013,6 +1064,19 @@ if(location.hash==='#sprites'){
     x.fillStyle='#8c8c8c';for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++)if((i+j)%2)x.fillRect(cx+i*Z,cy+j*Z,Z,Z);
     x.drawImage(c,cx,cy,w,h);x.fillStyle='#fff';x.fillText(frames.length>1?`${name} ${fi+1}`:name,cx,cy+h+20);cx+=bw+30;rowH=Math.max(rowH,h)});
 }
+// The sound board: #sounds plays every event (buttons, or keys 1–8), all in order, Aero or Classic.
+if(location.hash==='#sounds'){
+  const EV=['move','cat','edge','ok','back','launch','picker','intro'],b=document.createElement('div');
+  b.style.cssText='position:fixed;inset:0;z-index:200;background:linear-gradient(#5fd0ff,#0f7fc4);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;font:600 26px system-ui,sans-serif;color:#fff';
+  const btn='font:inherit;padding:22px 30px;min-width:200px;border-radius:18px;border:2px solid rgba(255,255,255,.8);background:rgba(255,255,255,.18);color:#fff;cursor:pointer';
+  b.innerHTML=`<div>Sound board · <span id="sbm"></span></div><div style="display:grid;grid-template-columns:repeat(4,auto);gap:18px">${EV.map((e,i)=>`<button data-e="${e}" style="${btn}">${i+1} · ${e}</button>`).join('')}</div>
+    <div style="display:flex;gap:18px"><button id="sball" style="${btn}">Play all</button><button id="sbsw" style="${btn}">Switch to Classic</button></div>`;
+  document.body.appendChild(b);let mode=0;const show=()=>{$('#sbm').textContent=mode?'Classic (current)':'Aero (new)';$('#sbsw').textContent='Switch to '+(mode?'Aero':'Classic')};show();
+  const play=e=>{S.snd=mode;sfx(e)};
+  b.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.e)play(t.dataset.e);
+    else if(t.id==='sbsw'){mode=1-mode;show()}else if(t.id==='sball')EV.forEach((ev,i)=>setTimeout(()=>play(ev),i*800))});
+  addEventListener('keydown',e=>{const i=+e.key;if(i>=1&&i<=8)play(EV[i-1])});
+}
 // The review sheet: #aquarium-parts shows every part large, named, on mid aqua.
 if(location.hash==='#aquarium-parts'){
   const k=1.7,P=aqParts(k,true),sheet=aqCanvas(innerWidth,1500),x=sheet.getContext('2d');
@@ -1033,7 +1097,7 @@ let introOn=false;
 function introEnd(){if(!introOn)return;introOn=false;const d=$('#intro');d.style.opacity=0;setTimeout(()=>d.style.display='none',950);uiUntil=performance.now()+1200}
 function introStart(){const d=$('#intro'),c=$('#introc'),x=c.getContext('2d');d.style.display='block';d.style.opacity=1;introOn=true;
   const W=c.width=Math.round(innerWidth*Math.min(devicePixelRatio||1,2)),H=c.height=Math.round(innerHeight*Math.min(devicePixelRatio||1,2));
-  if(!S.snd){[[196,0],[246.9,.15],[293.7,.3],[392,.45]].forEach(([f,t])=>tone(f,t,3.2,.045,'sine'));tone(1568,1.6,2,.025,'sine');tone(2093,1.9,1.8,.018,'sine')}
+  sfx('intro');
   const P=Array.from({length:140},()=>({a:Math.random()*6.283,r:.35+Math.random()*.65,s:.6+Math.random()*1.6})),t0=performance.now();
   (function f(now){if(!introOn)return;const t=(now-t0)/1000;x.fillStyle='#000';x.fillRect(0,0,W,H);
     const k=Math.min(1,t/2.2),e=1-Math.pow(1-k,3),cy=H*.52;
