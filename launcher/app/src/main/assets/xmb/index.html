@@ -74,6 +74,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:1
   <div id="note" class="txt">Sample apps — prototype</div>
 </div>
 
+<script src="aq-art.js"></script>
 <script>
 {
 // ---------- OpenXMB constants (src/xmb/presentation/root_scene.cppm) ----------
@@ -555,21 +556,21 @@ precision highp float;in vec2 uv;out vec4 o;uniform sampler2D src;
 vec3 srgb(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1.0/2.4))-0.055,step(0.0031308,c));}
 void main(){o=vec4(srgb(clamp(texture(src,vec2(uv.x,1.0-uv.y)).rgb,0.0,1.0)),1);}`;
 
-// The aquarium water: one pass, no wave mesh. Bright turquoise to deep aqua, sunbeams slanting from the top left,
-// a faint caustic shimmer and a bright surface band. Colours are display colours (no sRGB step).
+// The aquarium: one pass over the reef backdrop (aq-art.js), no wave mesh. Over the picture: a faint refraction wobble
+// near the surface, slow sunbeams from the top left, a caustic shimmer, a soft aqua shade over the bright sand so the
+// lower menu rows stay readable, and the night dimming.
 const FS_AQ=`#version 300 es
-precision highp float;in vec2 uv;out vec4 o;uniform float t,night,aspect;
+precision highp float;in vec2 uv;out vec4 o;uniform float t,night,aspect,has;uniform sampler2D art;
 float caus(vec2 q,float t){float v=sin(q.x+t*.6+sin(q.y*.8+t*.4))+sin(q.y*1.1-t*.5+sin(q.x*.9-t*.3));return pow(1.0-abs(v*.5),7.0);}
 void main(){float y=uv.y;vec2 p=vec2(uv.x*aspect,y);
-vec3 c=mix(vec3(.60,.90,1.0),vec3(.20,.74,.94),smoothstep(0.0,.5,y));c=mix(c,vec3(.06,.50,.79),smoothstep(.42,1.0,y));
-vec2 d=p-vec2(.05,-.75);float a=atan(d.x,d.y),b=0.0;
-vec4 ca=vec4(.34,.47,.61,.78),w=vec4(.030,.050,.022,.040),s=vec4(.9,.6,1.0,.5);
+vec2 st=uv;float ia=1.75;if(aspect>ia)st.y=.5+(uv.y-.5)*ia/aspect;else st.x=.5+(uv.x-.5)*aspect/ia;
+float wob=(1.0-smoothstep(0.0,.35,y));st.x+=sin(st.y*38.0+t*1.1)*.0016*wob;st.y+=sin(st.x*29.0-t*.8)*.0012*wob;
+vec3 c=has>.5?texture(art,st).rgb:mix(vec3(.45,.85,.95),vec3(.6,.9,.9),y);
+vec2 d=p-vec2(.05,-.75);float a=atan(d.x,d.y),b=0.0;vec4 ca=vec4(.34,.47,.61,.78),w=vec4(.030,.050,.022,.040),s=vec4(.9,.6,1.0,.5);
 for(int i=0;i<4;i++){float ci=ca[i]+.012*sin(t*.11+float(i)*1.7);b+=s[i]*smoothstep(w[i],0.0,abs(a-ci));}
-b*=(1.0-smoothstep(.05,.95,y))*(.75+.25*sin(t*.23+a*9.0));c+=vec3(1.0,.98,.86)*b*.2;
-float k=caus(p*vec2(9.0,12.0),t)*.6+caus(p*vec2(13.0,17.0)+3.1,t*1.3)*.4;c+=vec3(.85,1.0,1.0)*k*.05*(1.0-.75*y)*(1.0+2.0*b);
-float sy=.032+.005*sin(p.x*14.0+t*.9)+.003*sin(p.x*31.0-t*1.3);
-c=mix(c,vec3(.90,.99,1.0),.55*smoothstep(.075,0.0,y));c+=vec3(.28)*smoothstep(.008,0.0,abs(y-sy));
-float dx=uv.x-.45;c*=1.0-.10*dx*dx-.06*smoothstep(.75,1.0,y);
+b*=(1.0-smoothstep(.05,.9,y))*(.75+.25*sin(t*.23+a*9.0));c+=vec3(1.0,.98,.88)*b*.09;
+float k=caus(p*vec2(9.0,12.0),t)*.6+caus(p*vec2(13.0,17.0)+3.1,t*1.3)*.4;c+=vec3(.9,1.0,1.0)*k*(.035+.05*smoothstep(.55,.9,y));
+float sand=smoothstep(.5,.8,y);c=mix(c,c*vec3(.42,.68,.8),sand*.75);
 float n=clamp(night,0.0,1.0);c*=mix(1.0,.42,n);c=mix(c,c*vec3(.6,.75,1.0),n*.5);
 c+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.0;o=vec4(c,1);}`;
 let progAQ,progBG,progW,progOut,progCopy,ctrlTex,ibo,fbo=null,fboTex=null,linear=false,fw=0,fh=0,gradTex=null,gradFbo=null,gradKey='';
@@ -600,12 +601,19 @@ function size(){const d=Math.min(devicePixelRatio||1,2)*((THEMES[S.theme]||THEME
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){linear=false}gl.bindFramebuffer(gl.FRAMEBUFFER,null)}}
 addEventListener('resize',size);size();
 
+// the reef backdrop, uploaded once when the aquarium is first shown
+let aqTex=null,aqTexLoading=false;
+function aqLoadTex(){if(!window.AQ_ART)return;aqTexLoading=true;const im=new Image();im.onload=()=>{try{const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);aqTex=tx;bgDirty=true}catch(e){console.error(e)}};im.src=AQ_ART.backdrop}
 function contrast(g){const l=c=>.299*c[0]+.587*c[1]+.114*c[2];$('#ui').classList.toggle('light',g.aq?g.night<.5:(l(g.top)+l(g.bottom))/2>.45)}
 const t0=performance.now();let grad=gradient(),gradAt=0;contrast(grad);
 function drawBG(now){
   if(now-gradAt>30000){grad=gradient();gradAt=now;contrast(grad)}
   const secs=reduce?36:(now-t0)/1000+8,enc=linear?0:1;
   if(grad.aq){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cv.width,cv.height);gl.disable(gl.BLEND);gl.useProgram(progAQ.p);
+    if(!aqTex&&!aqTexLoading)aqLoadTex();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,aqTex);gl.uniform1i(progAQ.u.art,0);gl.uniform1f(progAQ.u.has,aqTex?1:0);
     gl.uniform1f(progAQ.u.t,secs);gl.uniform1f(progAQ.u.night,grad.night);gl.uniform1f(progAQ.u.aspect,cv.width/cv.height);gl.drawArrays(gl.TRIANGLES,0,3);return}
   const Sv=sample(secs);gl.bindTexture(gl.TEXTURE_2D,ctrlTex);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,CPN,ROWSN,gl.RED,gl.FLOAT,control);
   // The gradient changes every 30 s at most: drawn once into a texture, then only copied each frame
@@ -744,73 +752,9 @@ window.xmbKey=c=>act(c);
 window.xmbHome=()=>{if(choice)closeChoice()};
 if(HOST)$('#note').style.display='none';
 requestAnimationFrame(frame);
-// ---------- Frutiger Aero aquarium: every object drawn once at load, light from the top left ----------
-// Palette (objects use only these, white and transparency). Shading mixes a colour toward white (lit) or toward
-// deep aqua (the water's own shadow), so every object sits in the same water.
-const AQ={sky:'#5fd0ff',aqua:'#1fb5e9',deep:'#0f7fc4',foam:'#dff8ff',lime:'#a6e85b',leaf:'#3fb54a',leafD:'#1d7a3c',
-  sand:'#f6dc96',sandS:'#d9b066',coral:'#ff7a59',sun:'#ffd23f',pink:'#ff8fd0',violet:'#7b5cff'};
+// ---------- the aquarium's life (#aq): rendered fish from aq-art.js, and glossy bubbles ----------
 const aqRGB=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
-const lit=(h,t,a=1)=>`rgba(${aqRGB(h).map(v=>Math.round(v+(255-v)*t))},${a})`;
-const dim=(h,t,a=1)=>{const d=aqRGB(AQ.deep);return `rgba(${aqRGB(h).map((v,i)=>Math.round(v+(d[i]-v)*t))},${a})`};
-const litHex=(h,t)=>'#'+aqRGB(h).map(v=>Math.round(v+(255-v)*t).toString(16).padStart(2,'0')).join('');
 function aqCanvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w));c.height=Math.max(1,Math.ceil(h));return c}
-// A glossy fill: lighter at the top, the colour itself, deeper at the bottom.
-function aqGloss(x,base,y0,y1,top=.45,bot=.35){const g=x.createLinearGradient(0,y0,0,y1);g.addColorStop(0,lit(base,top));g.addColorStop(.45,base);g.addColorStop(1,dim(base,bot));return g}
-// The rim: a light edge where the light falls (top left), a deeper one opposite.
-let aqMir=false;   // while drawing a mirrored (left-facing) fish, the lit edge stays on the screen's left
-function aqRim(x,x0,y0,x1,y1,w){const g=aqMir?x.createLinearGradient(x1,y0,x0,y1):x.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,'rgba(255,255,255,.8)');g.addColorStop(.45,'rgba(255,255,255,0)');
-  g.addColorStop(.55,'rgba(15,127,196,0)');g.addColorStop(1,'rgba(15,127,196,.6)');x.lineWidth=w;x.strokeStyle=g;x.stroke()}
-
-// Fish: original toy-like shapes, facing right; [frame A, frame B] are the tail either way.
-const FISH={
-  dart: {L:44, h:.34,body:AQ.sky,  fin:AQ.aqua,  back:AQ.deep, belly:AQ.foam, dorsal:.22},
-  pip:  {L:56, h:.62,body:AQ.coral,fin:AQ.sun,   bands:[[.5,.6,AQ.foam],[.76,.81,AQ.foam]], dorsal:.3},
-  lemon:{L:70, h:.5, body:AQ.sun,  fin:AQ.lime,  back:AQ.lime, belly:AQ.foam, dorsal:.32},
-  bloop:{L:118,h:.8, body:AQ.pink, fin:AQ.violet,bands:[[.44,.5,AQ.violet],[.62,.67,AQ.violet]], belly:AQ.foam, dorsal:.5},
-};
-function aqFish(sp,k,phase,flip,part){
-  const L=sp.L,h=L*sp.h,pad=L*.06,W=L+pad*2,H=h*(1.7+sp.dorsal),c=aqCanvas(W*k,H*k),x=c.getContext('2d');
-  x.scale(k,k);if(flip){x.translate(W,0);x.scale(-1,1)}x.translate(pad,0);aqMir=!!flip;
-  const cy=H*.56,top=cy-h/2,bot=cy+h/2,tj=L*.27,nose=L*.97,lw=Math.max(.9,L*.022);
-  const body=()=>{x.beginPath();x.moveTo(nose,cy+h*.04);x.bezierCurveTo(nose,top+h*.02,L*.55,top-h*.06,tj,cy-h*.14);
-    x.quadraticCurveTo(tj-L*.04,cy,tj,cy+h*.14);x.bezierCurveTo(L*.55,bot+h*.06,nose,bot-h*.02,nose,cy+h*.04);x.closePath()};
-  // tail: two rounded lobes, swung a little either way about the tail joint
-  const th=Math.min(h*.5,L*.24),tl=L*.22;
-  if(part!=='body'){x.save();x.translate(tj+L*.05,cy);x.rotate(phase*.26);x.beginPath();x.moveTo(0,-th*.3);
-  x.bezierCurveTo(-tl*.4,-th*.9,-tl,-th*1.15,-tl*1.05,-th*.85);x.quadraticCurveTo(-tl*.62,0,-tl*1.05,th*.85);
-  x.bezierCurveTo(-tl,th*1.15,-tl*.4,th*.9,0,th*.3);x.closePath();x.restore();
-  x.fillStyle=aqGloss(x,sp.fin,cy-th,cy+th);x.fill();aqRim(x,tj-tl,cy-th,tj,cy+th,lw)}
-  const ox=(flip?W-pad-L*.55:pad+L*.55)*k,oy=cy*k;
-  if(part==='tail'){aqMir=false;return {c,ox,oy,px:(flip?W-pad-tj-L*.05:pad+tj+L*.05)*k}}
-  // dorsal fin: a soft rounded sail on the back
-  const dh=Math.min(h*sp.dorsal,L*.2);x.beginPath();x.moveTo(L*.68,top+h*.1);
-  x.bezierCurveTo(L*.62,top-dh*.55,L*.48,top-dh*1.1,L*.33,top-dh*1.02);x.quadraticCurveTo(L*.36,top-dh*.3,L*.37,top+h*.16);x.closePath();
-  x.fillStyle=aqGloss(x,sp.fin,top-dh,top+h*.1);x.fill();aqRim(x,L*.33,top-dh,L*.68,top,lw);
-  // body, its markings clipped to it
-  body();x.fillStyle=aqGloss(x,sp.body,top,bot);x.fill();
-  x.save();body();x.clip();
-  if(sp.back){x.beginPath();x.ellipse(L*.6,top-h*.05,L*.42,h*.32,0,0,7);x.fillStyle=aqGloss(x,sp.back,top-h*.3,top+h*.3,.3,.2);x.fill()}
-  if(sp.belly){const bg=x.createLinearGradient(0,bot-h*.3,0,bot);bg.addColorStop(0,lit(sp.belly,0,0));bg.addColorStop(.55,lit(sp.belly,0,.5));bg.addColorStop(1,lit(sp.belly,0,.75));
-    x.beginPath();x.ellipse(L*.64,bot+h*.12,L*.42,h*.42,-.08,0,7);x.fillStyle=bg;x.fill()}
-  for(const [a,b,col] of sp.bands||[]){const rx=h*.42,c0=L*b-rx;x.beginPath();x.ellipse(c0,cy,rx,h*.8,0,0,7);x.ellipse(c0-L*(b-a),cy,rx,h*.8,0,0,7);
-    x.fillStyle=aqGloss(x,col,top,bot,.2,.3);x.fill('evenodd')}
-  // the gill: one soft curved line behind the head
-  x.beginPath();x.moveTo(L*.7,cy-h*.3);x.quadraticCurveTo(L*.64,cy,L*.7,cy+h*.3);x.lineWidth=lw;x.lineCap='round';x.strokeStyle=dim(sp.body,.35,.45);x.stroke();
-  // the specular: a crisp curved band along the back
-  x.beginPath();x.moveTo(L*.38,cy-h*.2);x.quadraticCurveTo(L*.62,top+h*.01,L*.88,cy-h*.22);x.quadraticCurveTo(L*.62,top+h*.17,L*.38,cy-h*.2);
-  x.fillStyle='rgba(255,255,255,.82)';x.fill();x.restore();
-  body();aqRim(x,tj,top,nose,bot,lw);
-  // pectoral fin, over the body
-  const pf=Math.min(h*.17,L*.1);x.save();x.translate(L*.63,cy+h*.12);x.rotate(-.45);x.beginPath();x.moveTo(0,-pf*.35);
-  x.quadraticCurveTo(-pf*1.3,-pf*.7,-pf*1.7,0);x.quadraticCurveTo(-pf*1.1,pf*.55,0,pf*.35);x.closePath();x.restore();
-  x.globalAlpha=.88;x.fillStyle=aqGloss(x,sp.fin,cy,cy+h*.3,.35,.25);x.fill();x.globalAlpha=1;aqRim(x,L*.48,cy,L*.63,cy+h*.3,lw*.8);
-  // eye: white, a deep pupil looking ahead, a glint top left
-  const er=h*.12,ex=L*.8,ey=cy-h*.08;x.beginPath();x.arc(ex,ey,er,0,7);x.fillStyle='#fff';x.fill();aqRim(x,ex-er,ey-er,ex+er,ey+er,lw*.6);
-  x.beginPath();x.arc(ex+er*.25,ey+er*.05,er*.6,0,7);x.fillStyle=AQ.deep;x.fill();
-  x.beginPath();x.arc(ex+(flip?er*.15:-er*.05),ey-er*.25,er*.2,0,7);x.fillStyle='#fff';x.fill();aqMir=false;
-  return {c,ox,oy};
-}
-
 // Bubbles: clear, a rainbow-touched rim, a bright crescent top left and a small glint bottom right.
 function aqBubble(r,k){
   const R=r*k,s=Math.ceil(R*2+4),c=aqCanvas(s,s),x=c.getContext('2d'),o=s/2;
@@ -825,147 +769,66 @@ function aqBubble(r,k){
   x.beginPath();x.ellipse(o+R*.44,o+R*.46,R*.14,R*.07,-.75,0,7);x.fillStyle='rgba(255,255,255,.75)';x.fill();
   return {c,ox:o,oy:o};
 }
-
-// Plants: drawn from the base (the pivot for swaying), at the bottom centre of their canvas.
-function aqBlade(x,bx,len,lean,wd,col){
-  const tx=bx+lean,ty=-len;x.beginPath();x.moveTo(bx-wd*.3,0);
-  x.bezierCurveTo(bx-wd*.95,-len*.35,tx-wd*.85,ty+len*.28,tx-wd*.22,ty+wd*.25);x.quadraticCurveTo(tx,ty-wd*.2,tx+wd*.22,ty+wd*.25);
-  x.bezierCurveTo(tx+wd*.6,ty+len*.3,bx+wd*.9,-len*.4,bx+wd*.3,0);x.closePath();
-  const g=x.createLinearGradient(bx-wd,0,bx+wd,0);g.addColorStop(0,lit(col,.35));g.addColorStop(.5,col);g.addColorStop(1,dim(col,.3));x.fillStyle=g;x.fill();
-  aqRim(x,bx-wd,ty,bx+wd,0,Math.max(1,wd*.08));
-  x.beginPath();x.moveTo(bx,-wd*.4);x.quadraticCurveTo(bx+lean*.3,-len*.55,tx,ty+wd*.6);x.lineWidth=Math.max(1,wd*.07);x.strokeStyle=dim(col,.45,.45);x.stroke();
-  x.beginPath();x.moveTo(bx-wd*.45,-len*.18);x.bezierCurveTo(bx-wd*.8,-len*.45,tx-wd*.7,ty+len*.32,tx-wd*.2,ty+len*.07);
-  x.lineWidth=Math.max(1,wd*.11);x.lineCap='round';x.strokeStyle='rgba(255,255,255,.55)';x.stroke();
-}
-function aqLeaf(x,cx,cy,rx,ry,rot,col){
-  x.save();x.translate(cx,cy);x.rotate(rot);x.beginPath();x.ellipse(0,0,rx,ry,0,0,7);
-  x.fillStyle=aqGloss(x,col,-ry,ry,.4,.35);x.fill();aqRim(x,-rx,-ry,rx,ry,Math.max(1,ry*.12));
-  x.beginPath();x.ellipse(-rx*.18,-ry*.38,rx*.55,ry*.22,0,0,7);x.fillStyle='rgba(255,255,255,.6)';x.fill();x.restore();
-}
-const PLANTS={
-  ribbon:{w:150,h:270,draw:x=>{[[-28,200,-34,15,AQ.leafD],[24,230,40,15,AQ.leafD],[-10,255,-14,17,AQ.leaf],[14,210,26,16,AQ.leaf],[-2,175,-4,15,AQ.lime]]
-    .forEach(([b,l,n,w,c])=>aqBlade(x,b,l,n,w,c))}},
-  sword:{w:200,h:170,draw:x=>{[[-6,120,-70,22,AQ.leafD],[6,128,70,22,AQ.leafD],[-4,150,-36,25,AQ.leaf],[4,150,40,25,AQ.leaf],[0,160,2,27,AQ.lime]]
-    .forEach(([b,l,n,w,c])=>aqBlade(x,b,l,n,w,c))}},
-  bush:{w:170,h:140,draw:x=>{
-    x.lineCap='round';[[-30,-80,AQ.leafD],[0,-112,AQ.leaf],[34,-84,AQ.leafD]].forEach(([tx,ty,c])=>{x.beginPath();x.moveTo(0,0);x.quadraticCurveTo(tx*.2,ty*.6,tx,ty);x.lineWidth=5;x.strokeStyle=dim(c,.2);x.stroke()});
-    [[-44,-62,20,13,-.5,AQ.leafD],[46,-66,20,13,.5,AQ.leafD],[-30,-92,22,14,-.3,AQ.leaf],[32,-96,22,14,.35,AQ.leaf],[-6,-58,20,13,-.1,AQ.leaf],
-     [0,-120,22,14,0,AQ.lime],[-18,-110,18,12,-.6,AQ.lime],[20,-112,18,12,.6,AQ.lime]].forEach(([a,b,rx,ry,r,c])=>aqLeaf(x,a,b,rx,ry,r,c))}},
-};
-function aqPlant(name,k){const p=PLANTS[name],c=aqCanvas(p.w*k,(p.h+6)*k),x=c.getContext('2d');x.scale(k,k);x.translate(p.w/2,p.h+2);p.draw(x);return {c,ox:p.w/2*k,oy:(p.h+2)*k}}
-
-// Pebbles and shells for the sand.
-function aqPebble(rx,ry,col,k){
-  const c=aqCanvas((rx*2+4)*k,(ry*2+4)*k),x=c.getContext('2d');x.scale(k,k);x.translate(rx+2,ry+2);
-  x.beginPath();x.ellipse(0,0,rx,ry,0,0,7);x.fillStyle=aqGloss(x,col,-ry,ry,.4,.4);x.fill();aqRim(x,-rx,-ry,rx,ry,Math.max(.8,ry*.12));
-  x.beginPath();x.ellipse(-rx*.25,-ry*.42,rx*.42,ry*.2,-.15,0,7);x.fillStyle='rgba(255,255,255,.78)';x.fill();
-  return {c,ox:(rx+2)*k,oy:(ry+2)*k};
-}
-function aqShell(sz,col,k){
-  const c=aqCanvas((sz*2.4)*k,(sz*2.2)*k),x=c.getContext('2d');x.scale(k,k);x.translate(sz*1.2,sz*1.85);
-  const fan=()=>{x.beginPath();x.moveTo(-sz*.18,0);x.lineTo(-sz*.95,-sz*.9);x.quadraticCurveTo(0,-sz*1.75,sz*.95,-sz*.9);x.lineTo(sz*.18,0);x.closePath()};
-  fan();x.fillStyle=aqGloss(x,col,-sz*1.6,0,.35,.35);x.fill();
-  x.save();fan();x.clip();x.lineWidth=Math.max(.8,sz*.07);x.strokeStyle='rgba(255,255,255,.5)';
-  for(let i=-3;i<=3;i++){x.beginPath();x.moveTo(0,0);x.lineTo(Math.sin(i*.32)*sz*1.7,-Math.cos(i*.32)*sz*1.7);x.stroke()}
-  x.beginPath();x.ellipse(-sz*.35,-sz*1.05,sz*.35,sz*.13,-.5,0,7);x.fillStyle='rgba(255,255,255,.75)';x.fill();x.restore();
-  fan();aqRim(x,-sz,-sz*1.6,sz,0,Math.max(.8,sz*.08));
-  x.beginPath();x.ellipse(0,-sz*.02,sz*.28,sz*.12,0,0,7);x.fillStyle=dim(col,.3);x.fill();
-  return {c,ox:sz*1.2*k,oy:sz*1.85*k};
-}
-
-// The sand: a warm strip with a soft curved edge, a lit lip and a few drawn ripples (placed, not random).
-const aqSandEdge=(u)=>42+13*Math.sin(u*Math.PI*2*1.15+.7)+5*Math.sin(u*Math.PI*2*2.9+1.9);
-function aqSand(wd,k){
-  const H=170,c=aqCanvas(wd*k,H*k),x=c.getContext('2d');x.scale(k,k);
-  const edge=()=>{x.beginPath();x.moveTo(0,H);for(let i=0;i<=64;i++){const u=i/64;x.lineTo(u*wd,aqSandEdge(u*wd/1920))}x.lineTo(wd,H);x.closePath()};
-  edge();const g=x.createLinearGradient(0,30,0,H);g.addColorStop(0,lit(AQ.sand,.4));g.addColorStop(.25,AQ.sand);g.addColorStop(1,AQ.sandS);x.fillStyle=g;x.fill();
-  x.beginPath();for(let i=0;i<=64;i++){const u=i/64;x[i?'lineTo':'moveTo'](u*wd,aqSandEdge(u*wd/1920)+1.5)}x.lineWidth=3;x.strokeStyle='rgba(255,255,255,.65)';x.stroke();
-  x.lineCap='round';x.lineWidth=2.2;x.strokeStyle=lit(AQ.sand,.55,.7);
-  for(const [u,v,len] of [[.08,.55,90],[.21,.75,70],[.37,.6,110],[.52,.82,80],[.66,.58,100],[.8,.74,85],[.93,.6,70]]){
-    if(u*1920>wd)continue;const y=aqSandEdge(u)+(H-aqSandEdge(u))*v*.7;x.beginPath();x.moveTo(u*1920-len/2,y+4);x.quadraticCurveTo(u*1920,y-6,u*1920+len/2,y+4);x.stroke()}
-  return {c,ox:0,oy:0};
-}
-
-// Every part, at k device pixels per design pixel (1920 × 1080 design space).
-function aqParts(k,sheet){return {k,
-  fish:Object.fromEntries(Object.keys(FISH).map(n=>[n,sheet?{r:[aqFish(FISH[n],k,1),aqFish(FISH[n],k,-1)]}:
-    {r:{body:aqFish(FISH[n],k,0,0,'body'),tail:aqFish(FISH[n],k,0,0,'tail')},l:{body:aqFish(FISH[n],k,0,1,'body'),tail:aqFish(FISH[n],k,0,1,'tail')}}])),
-  bubble:[5,9,15].map(r=>aqBubble(r,k)),
-  plant:Object.fromEntries(Object.keys(PLANTS).map(n=>[n,aqPlant(n,k)])),
-  pebble:[[14,9,AQ.sandS],[11,7,litHex(AQ.aqua,.5)],[9,6,AQ.violet]].map(([a,b,col])=>aqPebble(a,b,col,k)),
-  shell:[aqShell(14,AQ.pink,k),aqShell(10,AQ.coral,k)],
-}}
-
-// ---------- the aquarium scene (#aq): a fixed, hand-placed composition, back to front, in the 1920 × 1080 design space ----------
-// The menu's category row sits near y 290 and its item column near x 470–1100: big things stay out of that area.
+// The menu's category row sits near y 290 and its item column near x 470–1100 (1920 × 1080): the schools keep mostly
+// to the open water around it, and fish farther back are smaller and take more of the water's colour.
 const AQC=$('#aq'),aqx=AQC.getContext('2d');
-let aqP=null,aqK=0,aqOX=0,aqOY=0,aqBack=null,aqFront=null,aqDrawn=true;
+let aqK=0,aqOX=0,aqOY=0,aqImg=null,aqSch=null,aqBub=null,aqDrawn=true;
 const aqOn=()=>!!(THEMES[S.theme]||THEMES[0]).aq;
-const AQ_BACK_Y=560,AQ_FRONT_Y=940;
-// far layer: hazy deep-aqua rocks [x, width, height] and tall plant silhouettes [x, length, lean, width], standing at y 1000
-const AQ_ROCKS=[[-30,260,135],[470,190,78],[1180,320,110],[1650,290,150]];
-const AQ_TALL=[[150,360,-30,18],[210,300,24,15],[415,250,-18,14],[880,170,12,13],[955,150,-10,12],[1390,300,26,16],[1560,420,-34,19],[1615,340,22,15],[1855,330,-20,16]];
-// floor plants [kind, x, sway (rad), speed, phase]; pebbles and shells [kind, index, x, y]
-const AQ_PLANTS=[['ribbon',95,.035,.55,0],['sword',225,.02,.45,1.3],['bush',350,.03,.6,2.1],['bush',1075,.025,.5,.7],['bush',1440,.03,.55,2.8],['ribbon',1600,.04,.5,1.9],['sword',1745,.022,.42,.3],['ribbon',1865,.035,.6,3.4]];
-const AQ_STONES=[['pebble',0,250,990],['pebble',1,298,1004],['shell',0,520,992],['pebble',2,860,1012],['pebble',0,1135,998],['shell',1,1268,1016],['pebble',1,1555,992],['pebble',2,1598,1006],['shell',0,1815,1000]];
-// bubble vents [x, time offset]; each sends a short burst every 7 s; sizes by turn
-const AQ_VENTS=[[290,0,[0,1,0,2]],[1520,2.3,[1,0,0,1]],[1690,4.6,[0,2,1,0]]];
-// schools: each loops a stadium path (a run at y0 going right, an arc at the right edge, a run at y1 going left, an arc back),
-// members follow the leader along it [distance behind, height offset]; calm keeps the first few; low ones swim behind the plants
+// bubble vents [x, y, sizes by turn]: in the left rocks and at the foot of the right ones
+const AQ_VENTS=[[205,880,[0,1,0,2]],[1415,712,[1,0,0,1]]];
+// schools loop a stadium path (a run at y0 going right, an arc at the right end, a run at y1 going left, an arc back);
+// members follow the leader along it [distance behind, height offset]; Calm keeps the first few
 const AQ_SCHOOLS=[
-  {sp:'pip',  xL:70,  xR:1850,y0:140,y1:208,v:70,m:[[0,0],[74,-26],[82,28],[150,4]],calm:2,s0:300,w:6},
-  {sp:'dart', xL:60,  xR:1860,y0:792,y1:705,v:90,m:[[0,0],[56,-20],[62,22],[118,-4],[126,32]],calm:3,s0:2600,w:7,low:1},
-  {sp:'lemon',xL:80,  xR:1840,y0:878,y1:928,v:52,m:[[0,0],[64,-22],[72,20]],calm:2,s0:1200,w:5,low:1},
-  {sp:'bloop',xL:1400,xR:1790,y0:612,y1:690,v:34,m:[[0,0]],calm:1,s0:200,w:3.2},
-  {sp:'lemon',xL:90,  xR:390, y0:470,y1:540,v:42,m:[[0,0]],calm:0,s0:100,w:4.5},
+  {sp:'idol',      xL:320, xR:1700,y0:384,y1:412,v:30,m:[[0,0]],calm:0,s0:2000,w:3.6,depth:.5},
+  {sp:'anthias',   xL:1260,xR:1860,y0:640,y1:700,v:60,m:[[0,0],[118,-24],[128,26],[236,2]],calm:2,s0:1500,w:8,depth:.3},
+  {sp:'bluetang',  xL:110, xR:1800,y0:150,y1:204,v:52,m:[[0,0]],calm:1,s0:900,w:4.6,depth:.15},
+  {sp:'yellowtang',xL:90,  xR:1150,y0:735,y1:800,v:42,m:[[0,0],[175,-34]],calm:1,s0:600,w:4.8,depth:.1},
+  {sp:'clown',     xL:1180,xR:1640,y0:468,y1:520,v:36,m:[[0,0],[150,22]],calm:1,s0:300,w:7,depth:0},
 ];
 for(const sc of AQ_SCHOOLS){sc.R=45;sc.ry=Math.abs(sc.y1-sc.y0)/2;sc.yc=(sc.y0+sc.y1)/2;sc.Ls=sc.xR-sc.xL;sc.arc=Math.PI*Math.sqrt((sc.R*sc.R+sc.ry*sc.ry)/2);sc.len=2*sc.Ls+2*sc.arc}
 function aqPath(sc,s){s=((s%sc.len)+sc.len)%sc.len;const {Ls,arc,R,xL,xR,y0,y1,yc}=sc,dn=Math.sign(y1-y0);
   if(s<Ls)return[xL+s,y0,1,0];s-=Ls;
-  if(s<arc){const th=Math.PI*s/arc;return[xR+R*Math.sin(th),yc-(yc-y0)*Math.cos(th),Math.cos(th),.22*Math.sin(th)*dn]}s-=arc;
+  if(s<arc){const th=Math.PI*s/arc;return[xR+R*Math.sin(th),yc-(yc-y0)*Math.cos(th),Math.cos(th),.2*Math.sin(th)*dn]}s-=arc;
   if(s<Ls)return[xR-s,y1,-1,0];s-=Ls;
-  const th=Math.PI*s/arc;return[xL-R*Math.sin(th),yc-(yc-y1)*Math.cos(th),-Math.cos(th),.22*Math.sin(th)*dn]}
+  const th=Math.PI*s/arc;return[xL-R*Math.sin(th),yc-(yc-y1)*Math.cos(th),-Math.cos(th),.2*Math.sin(th)*dn]}
 function aqFit(){const d=Math.min(devicePixelRatio||1,2)*AQ_RES,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);AQC.width=w;AQC.height=h;
-  const k=Math.max(w/1920,h/1080);aqOX=(w-1920*k)/2;aqOY=(h-1080*k)/2;if(Math.abs(k-aqK)>1e-3){aqK=k;aqP=null}aqDrawn=true}
+  const k=Math.max(w/1920,h/1080);aqOX=(w-1920*k)/2;aqOY=(h-1080*k)/2;if(Math.abs(k-aqK)>1e-3){aqK=k;aqSch=null;aqBub=null}aqDrawn=true}
 aqFit();addEventListener('resize',aqFit);
-function aqFarBlade(x,bx,len,lean,wd){const tx=bx+lean,ty=1000-len;x.beginPath();x.moveTo(bx-wd*.3,1000);
-  x.bezierCurveTo(bx-wd*.95,1000-len*.35,tx-wd*.85,ty+len*.28,tx-wd*.22,ty+wd*.25);x.quadraticCurveTo(tx,ty-wd*.2,tx+wd*.22,ty+wd*.25);
-  x.bezierCurveTo(tx+wd*.6,ty+len*.3,bx+wd*.9,1000-len*.4,bx+wd*.3,1000);x.closePath();x.fill()}
-function aqBuild(){const k=aqK;aqP=aqParts(k);
-  // back: far silhouettes, slightly hazy, then the sand strip
-  aqBack=aqCanvas(1920*k,(1080-AQ_BACK_Y)*k);let x=aqBack.getContext('2d');x.scale(k,k);x.translate(0,-AQ_BACK_Y);
-  x.filter=`blur(${(1.4*k).toFixed(1)}px)`;x.fillStyle=lit(AQ.deep,.32,.42);for(const [b,l,n,w] of AQ_TALL)aqFarBlade(x,b,l,n,w);
-  for(const [x0,w,h] of AQ_ROCKS){const g=x.createLinearGradient(0,1000-h,0,1000);g.addColorStop(0,lit(AQ.deep,.42,.55));g.addColorStop(1,lit(AQ.deep,.18,.5));x.fillStyle=g;
-    x.beginPath();x.moveTo(x0,1000);x.bezierCurveTo(x0+w*.04,1000-h*.9,x0+w*.28,1000-h*1.04,x0+w*.52,1000-h);x.bezierCurveTo(x0+w*.84,1000-h*.96,x0+w,1000-h*.5,x0+w,1000);x.closePath();x.fill()}
-  x.filter='none';const sand=aqSand(1920,k);x.drawImage(sand.c,0,910,1920,170);
-  // front: pebbles and shells, which also hide the plants' roots
-  aqFront=aqCanvas(1920*k,(1080-AQ_FRONT_Y)*k);x=aqFront.getContext('2d');x.scale(k,k);x.translate(0,-AQ_FRONT_Y);
-  for(const [kind,i,X,Y] of AQ_STONES){const p=aqP[kind][i];x.drawImage(p.c,X-p.ox/k,Y-p.oy/k,p.c.width/k,p.c.height/k)}}
-function aqSchool(sc,t,life){const n=life===1?sc.calm:sc.m.length,f=aqP.fish[sc.sp],k=aqK;
-  for(let i=0;i<n;i++){const [d,dy]=sc.m[i],[X,Y,sx,rot]=aqPath(sc,sc.s0+sc.v*t-d),side=sx>=0?f.r:f.l,a=Math.abs(sx);if(a<.04)continue;
-    const yy=Y+dy+Math.sin(t*1.3+i*1.7+sc.s0)*3,c=Math.cos(rot),sn=Math.sin(rot)*(sx>=0?1:-1),ex=aqOX+X*k,ey=aqOY+yy*k;
-    aqx.setTransform(a*c,a*sn,-sn,c,ex,ey);aqx.translate(side.tail.px-side.tail.ox,0);aqx.rotate(.26*Math.sin(t*sc.w+i*1.1));
-    aqx.drawImage(side.tail.c,-side.tail.px,-side.tail.oy);
-    aqx.setTransform(a*c,a*sn,-sn,c,ex,ey);aqx.drawImage(side.body.c,-side.body.ox,-side.body.oy)}}
+// the fish pictures load once, when the aquarium is first shown
+function aqLoadFish(){aqImg={};const names=[...new Set(AQ_SCHOOLS.map(s=>s.sp))];let left=names.length;
+  for(const n of names){const im=new Image();im.onload=()=>{if(!--left){aqSch=null;bgDirty=true}};im.src=AQ_ART[n];aqImg[n]=im}}
+const AQ_NF=12;   // tail frames per swim cycle
+// One swim cycle, built once per school and side: the picture cut into upright strips, each nudged up or down on a wave
+// that grows toward the tail, then tinted with the water by depth.
+function aqFrames(sc,flip){const im=aqImg[sc.sp],sz=aqK*.88*(1-.32*sc.depth),W=im.width*sz,H=im.height*sz,A=H*.07,N=10,out=[];
+  for(let f=0;f<AQ_NF;f++){const c=aqCanvas(W+2,H+A*2+2),x=c.getContext('2d'),ph=f/AQ_NF*Math.PI*2;
+    if(flip){x.translate(c.width,0);x.scale(-1,1)}
+    for(let i=0;i<N;i++){const u=(i+.5)/N,wt=Math.pow(1-u,2.2),dy=A*wt*Math.sin(ph-u*2.6);
+      x.drawImage(im,i*im.width/N,0,im.width/N+1,im.height,1+i*W/N,A+1+dy,W/N+1,H)}
+    x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-atop';x.fillStyle=`rgba(40,170,205,${(.08+.32*sc.depth).toFixed(2)})`;x.fillRect(0,0,c.width,c.height);
+    out.push(c)}
+  return {f:out,ox:(W+2)/2,oy:A+1+H/2}}
+function aqBuild(){aqSch=AQ_SCHOOLS.map(sc=>({r:aqFrames(sc,0),l:aqFrames(sc,1)}));aqBub=[5,9,15].map(r=>aqBubble(r,aqK))}
+function aqSchool(sc,fr,t,life){const n=life===1?sc.calm:sc.m.length;
+  for(let i=0;i<n;i++){const [d,dy]=sc.m[i],[X,Y,sx,rot]=aqPath(sc,sc.s0+sc.v*t-d),side=sx>=0?fr.r:fr.l,a=Math.abs(sx);if(a<.04)continue;
+    const yy=Y+dy+Math.sin(t*1.1+i*1.7+sc.s0)*3,c=Math.cos(rot),sn=Math.sin(rot)*(sx>=0?1:-1),fi=Math.floor(t*sc.w/(Math.PI*2)*AQ_NF+i*5)%AQ_NF;
+    aqx.setTransform(a*c,a*sn,-sn,c,aqOX+X*aqK,aqOY+yy*aqK);aqx.drawImage(side.f[fi],-side.ox,-side.oy)}}
 function aqDraw(now){
   if(!aqOn()){if(aqDrawn){aqx.setTransform(1,0,0,1,0,0);aqx.clearRect(0,0,AQC.width,AQC.height);aqDrawn=false}return}
-  if(!aqP)aqBuild();
+  if(!window.AQ_ART)return;if(!aqImg)aqLoadFish();
   const t=now/1000,k=aqK,life=S.fish||0;aqDrawn=true;
-  aqx.setTransform(1,0,0,1,0,0);aqx.clearRect(0,0,AQC.width,AQC.height);aqx.drawImage(aqBack,aqOX,aqOY+AQ_BACK_Y*k);
-  if(life<2)for(const sc of AQ_SCHOOLS)if(sc.low)aqSchool(sc,t,life);
-  for(const [kind,X,amp,w,ph] of AQ_PLANTS){const p=aqP.plant[kind],r=amp*Math.sin(t*w+ph),c=Math.cos(r),sn=Math.sin(r);
-    aqx.setTransform(c,sn,-sn,c,aqOX+X*k,aqOY+(910+aqSandEdge(X/1920)+16)*k);aqx.drawImage(p.c,-p.ox,-p.oy)}
-  aqx.setTransform(1,0,0,1,0,0);aqx.drawImage(aqFront,aqOX,aqOY+AQ_FRONT_Y*k);
-  if(life<2)for(const sc of AQ_SCHOOLS)if(!sc.low)aqSchool(sc,t,life);
+  aqx.setTransform(1,0,0,1,0,0);aqx.clearRect(0,0,AQC.width,AQC.height);
+  if(!aqSch&&Object.values(aqImg).every(im=>im.complete&&im.naturalWidth))aqBuild();
+  if(aqSch&&life<2)AQ_SCHOOLS.forEach((sc,i)=>aqSchool(sc,aqSch[i],t,life));   // listed far to near
   // bubbles: short bursts from each vent, rising with a gentle wobble, a little bigger near the surface
-  aqx.setTransform(1,0,0,1,0,0);const burst=life===1?2:4,V=[120,135,150];
-  for(const [vx,off,sizes] of AQ_VENTS){const vy=910+aqSandEdge(vx/1920)+8,b0=Math.floor((t-off)/7)*7+off;
-    for(const tb of [b0-7,b0])for(let j=0;j<burst;j++){const age=t-tb-j*.32;if(age<0)continue;const sz=sizes[j],y=vy-V[sz]*age;if(y<34)continue;
-      const p=aqP.bubble[sz],sc=1+.25*(1-y/vy),x=vx+Math.sin(age*2.6+j*1.7+off)*(3+age*1.6);
-      aqx.globalAlpha=Math.min(1,(y-34)/40);aqx.drawImage(p.c,aqOX+x*k-p.ox*sc,aqOY+y*k-p.oy*sc,p.c.width*sc,p.c.height*sc)}}
-  aqx.globalAlpha=1;
-  // night dimming reaches the tank's contents too, not only the water
-  if(grad.night>0){aqx.globalCompositeOperation='source-atop';aqx.fillStyle=`rgba(11,29,58,${(.55*grad.night).toFixed(3)})`;aqx.fillRect(0,0,AQC.width,AQC.height);aqx.globalCompositeOperation='source-over'}
+  if(aqBub){aqx.setTransform(1,0,0,1,0,0);const burst=life===1?2:4,V=[120,135,150];
+    for(const [vx,vy,sizes] of AQ_VENTS){const off=vx/300,b0=Math.floor((t-off)/7)*7+off;
+      for(const tb of [b0-7,b0])for(let j=0;j<burst;j++){const age=t-tb-j*.32;if(age<0)continue;const sz=sizes[j],y=vy-V[sz]*age;if(y<34)continue;
+        const p=aqBub[sz],sc=1+.25*(1-y/vy),x=vx+Math.sin(age*2.6+j*1.7+off)*(3+age*1.6);
+        aqx.globalAlpha=Math.min(1,(y-34)/40);aqx.drawImage(p.c,aqOX+x*k-p.ox*sc,aqOY+y*k-p.oy*sc,p.c.width*sc,p.c.height*sc)}}
+    aqx.globalAlpha=1}
+  // night dimming reaches the fish and bubbles too, not only the water
+  if(grad.night>0){aqx.setTransform(1,0,0,1,0,0);aqx.globalCompositeOperation='source-atop';aqx.fillStyle=`rgba(11,29,58,${(.55*grad.night).toFixed(3)})`;aqx.fillRect(0,0,AQC.width,AQC.height);aqx.globalCompositeOperation='source-over'}
 }
 // ---------- seasonal touches in 8-bit (#px): 320 × 180 art pixels, 16 colours, every item a hand-made sprite ----------
 // Sprites are never scaled, rotated or faded; they're drawn at whole pixels. Positions move at 12 fps, frames change at 4–7 fps.
@@ -1081,21 +944,6 @@ if(location.hash==='#sounds'){
   b.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.e)play(t.dataset.e);
     else if(t.id==='sbsw'){mode=1-mode;show()}else if(t.id==='sball')EV.forEach((ev,i)=>setTimeout(()=>play(ev),i*800))});
   addEventListener('keydown',e=>{const i=+e.key;if(i>=1&&i<=8)play(EV[i-1])});
-}
-// The review sheet: #aquarium-parts shows every part large, named, on mid aqua.
-if(location.hash==='#aquarium-parts'){
-  const k=1.7,P=aqParts(k,true),sheet=aqCanvas(innerWidth,1500),x=sheet.getContext('2d');
-  Object.assign(sheet.style,{position:'fixed',left:0,top:0,zIndex:200,width:innerWidth+'px',height:'1500px'});document.body.appendChild(sheet);
-  document.body.style.overflow='auto';x.fillStyle=AQ.aqua;x.fillRect(0,0,sheet.width,sheet.height);
-  x.font='600 17px system-ui,sans-serif';x.textAlign='center';
-  const label=(t,cx,y)=>{x.fillStyle=AQ.foam;x.fillText(t,cx,y)};
-  const put=(p,t,cx,bottom)=>{x.drawImage(p.c,Math.round(cx-p.c.width/2),Math.round(bottom-p.c.height));label(t,cx,bottom+24)};
-  x.textAlign='left';x.font='700 26px system-ui,sans-serif';x.fillStyle='#fff';x.fillText('Aquarium parts (Frutiger Aero), light from the top left',40,50);x.font='600 17px system-ui,sans-serif';x.textAlign='center';
-  let cx=110;for(const n of Object.keys(P.fish))for(const f of [0,1]){const p=P.fish[n].r[f];put(p,`${n} · tail ${f?'B':'A'}`,cx+p.c.width/2,330);cx+=p.c.width+40}
-  cx=110;P.bubble.forEach((p,i)=>{put(p,['bubble S','bubble M','bubble L'][i],cx,470);cx+=p.c.width+70});
-  P.pebble.forEach((p,i)=>{put(p,`pebble ${i+1}`,cx,470);cx+=p.c.width+60});P.shell.forEach((p,i)=>{put(p,`shell ${i+1}`,cx,470);cx+=p.c.width+60});
-  cx=140;for(const n of Object.keys(P.plant)){const p=P.plant[n];put(p,n,cx+p.c.width/2,1000);cx+=p.c.width+90}
-  const sand=aqSand(1700/k,k);x.drawImage(sand.c,110,1080);label('sand strip',110+sand.c.width/2,1080+sand.c.height+24);
 }
 // ---------- startup intro: once after the TV restarts (XmbHost.introDue), any key skips it ----------
 let introOn=false;

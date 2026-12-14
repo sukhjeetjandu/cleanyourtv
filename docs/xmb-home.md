@@ -36,9 +36,24 @@ the glass glyphs with an aqua tint, a stronger shine and a small reflection), Se
 Aquarium life (Lively, Calm, or Still water with no fish), Hidden apps (show a hidden app again), App order (back to the organised
 order), TV settings and About.
 
-The **Frutiger Aero aquarium** theme swaps the wave for a bright, glossy tank: sunlit water, schools of round toy-like fish, swaying
-plants, sand and bubbles, every object drawn once at load and lit from the top left. Night dimming darkens it too, and Background
-animation off leaves one still frame.
+The **Frutiger Aero aquarium** theme swaps the wave for a rendered reef in the style of a 2000s aquarium screensaver: coral rocks
+on either side, open turquoise water in the middle for the menu, sun rays and a shimmer moving over it, rising bubbles, and
+clownfish, a blue tang, yellow tangs, anthias and a Moorish idol swimming in small schools (their tails bend as they swim; fish
+farther back are smaller and take on the water's colour). Aquarium life sets how many. Night dimming darkens it too, and
+Background animation off leaves one still frame.
+
+Its pictures are in `assets/xmb/aq-art.js`, as data URLs, because WebGL refuses an image loaded from a `file://` page. They were
+generated for this page on a Mac with FLUX.1 [schnell] (Apache-2.0, through `mflux`, 4-bit, 4 steps) and are original to it:
+
+| Picture | Size | Seed | Prompt (abridged) |
+|---|---|---|---|
+| Backdrop | 1344 × 768 | 42 | Underwater 3D render into a tropical reef, no tank walls or surface; a small coral outcrop on the far left, a taller one on the right quarter; open clear water between, turquoise to aqua green; pale sand; sun rays from the top left; early 2000s screensaver aesthetic; no fish |
+| Clownfish, anthias, blue tang | 1024 × 640 | 2 | A single *(species)*, photorealistic 3D render, exact side profile facing right, glossy, light from the top left, on a flat pure green (#00ff00) background |
+| Yellow tang | 1024 × 640 | 1 | the same |
+| Moorish idol | 1024 × 640 | 8 | the same, with its banding and trailing dorsal filament described |
+
+The fish were cut out from the green by how far green leads the other channels, with the green spill pulled off their edges,
+then cropped, sized (115–200 px long) and saved as WebP.
 
 With the "Original (changes each month)" theme, a single month, or the aquarium (which follows the calendar month), Seasonal
 touches adds a layer over the background. In the 8-bit style (the default) every decoration is a hand-made sprite on a 320 × 180
@@ -62,15 +77,14 @@ network, the WebView refuses any navigation and the manifest still has no `INTER
 The page draws the wave with WebGL at the screen's full resolution and 30 frames a second. The background gradient is
 drawn once into a texture and copied each frame (it changes every 30 seconds at most), and the menu is redrawn only
 while it moves. On a TCL G08 (Mali-G52) the median frame went from 150 ms to 19 ms. If it still feels slow,
-turn Settings > Background animation off. The aquarium draws its water and objects at half resolution and lets the screen scale
+turn Settings > Background animation off. The aquarium draws its water and fish at half resolution and lets the screen scale
 them up: at full resolution its median frame on a TCL Smart TV Pro (Android 14) was 121 ms, at half it is 15 ms.
 
-Three review pages open from the same file in a browser: `index.html#aquarium-parts` (every aquarium object, large),
-`index.html#sprites` (every 8-bit sprite and frame at 8×) and `index.html#sounds` (each sound on a button or keys 1–8, Aero or
+Two review pages open from the same file in a browser: `index.html#sprites` (every 8-bit sprite and frame at 8×) and `index.html#sounds` (each sound on a button or keys 1–8, Aero or
 Classic).
 
-The aquarium, 8-bit decorations and Aero sounds were built from [a written plan](plans/frutiger-aquarium.md), which holds the art
-direction, palettes and sound rules to keep to when changing them.
+The 8-bit decorations and Aero sounds were built from [a written plan](plans/frutiger-aquarium.md), which holds their palette and
+sound rules. Its aquarium section (drawn toy-like objects) was replaced by the rendered reef above, after a look at it on the TV.
 
 ## Licence
 
