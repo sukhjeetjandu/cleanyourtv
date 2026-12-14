@@ -57,7 +57,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:1
 #msg{position:absolute;left:0;width:1920px;top:930px;text-align:center;font-size:28px;opacity:0;transition:opacity .4s;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 #note{position:absolute;left:64px;top:1040px;font-size:16px;color:rgba(255,255,255,.35)}
 </style>
-<svg id="glassdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gfill" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".5" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".24"/></linearGradient><linearGradient id="gedge" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".45" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity=".8"/></linearGradient><linearGradient id="gfillD" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#1c2433" stop-opacity=".30"/><stop offset=".5" stop-color="#1c2433" stop-opacity=".20"/><stop offset="1" stop-color="#1c2433" stop-opacity=".30"/></linearGradient><radialGradient id="glit" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="ggloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs></svg>
+<svg id="glassdefs" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gfill" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset=".5" stop-color="#fff" stop-opacity=".14"/><stop offset="1" stop-color="#fff" stop-opacity=".24"/></linearGradient><linearGradient id="gedge" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".45" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity=".8"/></linearGradient><linearGradient id="gfillD" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#1c2433" stop-opacity=".30"/><stop offset=".5" stop-color="#1c2433" stop-opacity=".20"/><stop offset="1" stop-color="#1c2433" stop-opacity=".30"/></linearGradient><radialGradient id="glit" cx=".5" cy=".42" r=".55"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="ggloss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="gglossA" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".92"/><stop offset=".7" stop-color="#fff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><linearGradient id="gaqua" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fd0ff" stop-opacity=".22"/><stop offset="1" stop-color="#1fb5e9" stop-opacity=".3"/></linearGradient><linearGradient id="grefl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity=".32"/></linearGradient></defs></svg>
 <canvas id="bg" aria-hidden="true"></canvas>
 <canvas id="aq" aria-hidden="true"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
@@ -135,7 +135,9 @@ const G={
 };
 // clear-glass glyphs: faint body, top gloss clipped to the shape, bright rim
 {const d=document.querySelector('#glassdefs defs');d.insertAdjacentHTML('beforeend',Object.keys(G).map(k=>`<symbol id="g-${k}" viewBox="0 0 32 32" overflow="visible">${G[k]}</symbol><clipPath id="cp-${k}"><use href="#g-${k}" x="0" y="0" width="32" height="32"/></clipPath>`).join(''))}
-const svg=k=>`<svg viewBox="-6 -6 44 44" aria-hidden="true"><use href="#g-${k}" x="0" y="0" width="32" height="32" fill="url(#gfill)"/><g clip-path="url(#cp-${k})"><rect class="lit" x="-4" y="-4" width="40" height="40" fill="url(#glit)"/><path d="M-2-2h36v14c-9-3.5-27 3.5-36 0z" fill="url(#ggloss)"/></g><use href="#g-${k}" x="0" y="0" width="32" height="32" fill="none" stroke="url(#gedge)" stroke-width=".85" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+// Aero gloss (App icons, third choice): the same glass with an aqua tint, a stronger, taller shine and a flipped, faded
+// reflection 30% high under the glyph. UI glyphs only, drawn smooth.
+const svg=k=>{const A=S.icons===2;return `<svg viewBox="-6 -6 44 44" aria-hidden="true"><use href="#g-${k}" x="0" y="0" width="32" height="32" fill="url(#gfill)"/><g clip-path="url(#cp-${k})">${A?'<rect x="-2" y="-2" width="36" height="36" fill="url(#gaqua)"/>':''}<rect class="lit" x="-4" y="-4" width="40" height="40" fill="url(#glit)"/><path d="${A?'M-2-2h36v17c-9-4-27 4-36 0z':'M-2-2h36v14c-9-3.5-27 3.5-36 0z'}" fill="url(#${A?'gglossA':'ggloss'})"/></g>${A?`<use href="#g-${k}" x="0" y="0" width="32" height="32" fill="url(#grefl)" transform="translate(0 43.2) scale(1 -.3)"/>`:''}<use href="#g-${k}" x="0" y="0" width="32" height="32" fill="none" stroke="url(#gedge)" stroke-width=".85" stroke-linejoin="round" stroke-linecap="round"/></svg>`};
 
 // ---------- theme: OpenXMB monthly background (src/xmb/presentation/background.cpp) ----------
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -187,7 +189,7 @@ function catOf(a){if(ARR)for(const k of APP_CATS)if((ARR[k]||[]).includes(a.pkg)
   for(const k of APP_CATS)if(DEFAULT_ARR[k].includes(a.pkg))return k;return kindCat(a)}
 function appsIn(apps,k){const order=(ARR&&ARR[k])||DEFAULT_ARR[k],at=a=>{const i=order.indexOf(a.pkg);return i<0?1e4:i};
   return apps.filter(a=>!hidden.has(a.pkg)&&catOf(a)===k).sort((x,y)=>at(x)-at(y)||(names[x.pkg]||x.label).localeCompare(names[y.pkg]||y.label))}
-function glyphFor(pkg){const g=glyphs[pkg];if(g)return g==='own'?'':g;return S.icons?'':(APP_GLYPH[pkg]||'')}
+function glyphFor(pkg){const g=glyphs[pkg];if(g)return g==='own'?'':g;return S.icons===1?'':(APP_GLYPH[pkg]||'')}
 function buildCats(){
   if(!HOST)return SAMPLE;
   const apps=hostJSON('apps',[]),inputs=hostJSON('inputs',[]);let live='';try{live=HOST.liveTv()}catch(e){}
@@ -195,7 +197,7 @@ function buildCats(){
   const by=k=>appsIn(apps,k).map(app);
   ALL_APPS=apps;
   const cats=[
-    {n:'Settings',i:'settings',items:[SAMPLE[0].items[0],SAMPLE[0].items[1],SAMPLE[0].items[2],it('Sounds','Clicks and chimes as you move','music','choice:snd'),it('Startup intro','A short intro after the TV restarts','play','choice:intro'),it('Background animation','Turn off if the screen feels slow','video','choice:anim'),it('App icons','XMB glass or original colours','photo','choice:icons'),it('Seasonal touches','Snow, lights, petals… with the month theme','star','choice:deco'),it('Hidden apps','Show an app you hid again','folder','unhide:'),it('App order','Back to the organised order','grid','resetarr:'),it('TV settings','Picture, sound and system','settings','sys:tv'),it('About','XMB home screen · layout and motion from OpenXMB','info','msg:XMB home screen · layout and motion from OpenXMB (GPL-3.0)')]},
+    {n:'Settings',i:'settings',items:[SAMPLE[0].items[0],SAMPLE[0].items[1],SAMPLE[0].items[2],it('Sounds','Clicks and chimes as you move','music','choice:snd'),it('Startup intro','A short intro after the TV restarts','play','choice:intro'),it('Background animation','Turn off if the screen feels slow','video','choice:anim'),it('App icons','XMB glass, original colours or Aero gloss','photo','choice:icons'),it('Seasonal touches','Snow, lights, petals… with the month theme','star','choice:deco'),it('Decoration style','8-bit pixel art or the smooth original','grid','choice:dstyle'),it('Aquarium life','Fish and bubbles in the aquarium theme','streams','choice:fish'),it('Hidden apps','Show an app you hid again','folder','unhide:'),it('App order','Back to the organised order','grid','resetarr:'),it('TV settings','Picture, sound and system','settings','sys:tv'),it('About','XMB home screen · layout and motion from OpenXMB','info','msg:XMB home screen · layout and motion from OpenXMB (GPL-3.0)')]},
     {k:'music',n:'Music',i:'music',items:by('music')},
     {k:'video',n:'Video',i:'video',items:by('video')},
     {k:'app',n:'Apps',i:'grid',items:by('app')},
@@ -207,7 +209,7 @@ function buildCats(){
 let uiUntil=1e12,bgDirty=true;const BG_MS=33;
 setTimeout(()=>{uiUntil=performance.now()+500},1500);
 let CATS=buildCats();
-const CHOICES={opt:{list:[],key:'opt'},snd:{list:[{n:'Aero (new)'},{n:'Classic (current)'},{n:'Off'}],key:'snd',sk:'snd2'},intro:{list:[{n:'On (after the TV restarts)'},{n:'Off'}],key:'intro'},icons:{list:[{n:'XMB glass (colour when selected)'},{n:'Original colours'}],key:'icons',sk:'iconstyle'},deco:{list:[{n:'On (follows the month theme)'},{n:'Off'}],key:'deco'},anim:{list:[{n:'On'},{n:'Off (still background)'}],key:'anim'},theme:{list:THEMES,key:'theme',sk:'theme2',sw:true},night:{list:[{n:'Off'},{n:'On'}],key:'night'},clock:{list:[{n:'24-hour  (7/12 14:05)'},{n:'12-hour  (7/12 2:05 PM)'}],key:'clock'}};
+const CHOICES={opt:{list:[],key:'opt'},snd:{list:[{n:'Aero (new)'},{n:'Classic (current)'},{n:'Off'}],key:'snd',sk:'snd2'},intro:{list:[{n:'On (after the TV restarts)'},{n:'Off'}],key:'intro'},icons:{list:[{n:'XMB glass (colour when selected)'},{n:'Original colours'},{n:'Aero gloss'}],key:'icons',sk:'iconstyle'},dstyle:{list:[{n:'8-bit'},{n:'Smooth (original)'}],key:'dstyle',sk:'decostyle'},fish:{list:[{n:'Lively'},{n:'Calm'},{n:'Still water (no fish)'}],key:'fish'},deco:{list:[{n:'On (follows the month theme)'},{n:'Off'}],key:'deco'},anim:{list:[{n:'On'},{n:'Off (still background)'}],key:'anim'},theme:{list:THEMES,key:'theme',sk:'theme2',sw:true},night:{list:[{n:'Off'},{n:'On'}],key:'night'},clock:{list:[{n:'24-hour  (7/12 14:05)'},{n:'12-hour  (7/12 2:05 PM)'}],key:'clock'}};
 
 // ---------- state, mirroring main_menu ----------
 let sel=Math.min(store.get('cat',2),CATS.length-1),lastSel=sel,catStart=0;
@@ -225,7 +227,7 @@ const el=id=>document.getElementById(id);
 let cat;
 function buildDOM(){
 X.innerHTML=CATS.map((c,i)=>`<div class="ab ico" id="c${i}">${svg(c.i)}</div><div class="ab txt" id="cl${i}" style="font-size:24px">${c.n}</div>`).join('')+
- CATS.map((c,i)=>c.items.map((e,j)=>`<div class="ab ico${e.img?' app':''}" id="i${i}_${j}">${e.img?(S.icons?`<img alt="" src="${e.img}">`:`<img class="g" alt="" src="${e.img}"><img class="c" alt="" src="${e.img}">`):svg(e.icon)}</div><div class="ab txt" id="l${i}_${j}"></div><div class="ab txt" id="d${i}_${j}" style="font-size:22px"></div>`).join('')).join('');
+ CATS.map((c,i)=>c.items.map((e,j)=>`<div class="ab ico${e.img?' app':''}" id="i${i}_${j}">${e.img?(S.icons===1?`<img alt="" src="${e.img}">`:`<img class="g" alt="" src="${e.img}"><img class="c" alt="" src="${e.img}">`):svg(e.icon)}</div><div class="ab txt" id="l${i}_${j}"></div><div class="ab txt" id="d${i}_${j}" style="font-size:22px"></div>`).join('')).join('');
 X.querySelectorAll('img.g').forEach(glassify);
 cat=CATS.map((c,i)=>({ic:el('c'+i),lb:el('cl'+i),items:c.items.map((e,j)=>({ic:el(`i${i}_${j}`),lb:el(`l${i}_${j}`),ds:el(`d${i}_${j}`),e}))}));
 cat.forEach(c=>c.items.forEach(o=>{o.lb.textContent=o.e.t;o.ds.textContent=o.e.d}));
@@ -414,8 +416,8 @@ function act(cmd){uiUntil=performance.now()+450;if(introOn){introEnd();return}
     if(cmd==='ok')sfx('ok');
     if(cmd==='up'||cmd==='down'){const ni=choice.idx+(cmd==='up'?-1:1);if(ni>=0&&ni<n){sfx('move');choice.last=choice.idx;choice.idx=ni;choice.tSel=performance.now()}}
     else if(cmd==='ok'&&c.pick){const i=choice.idx,f=c.pick;closeChoice();f(i)}
-    else if(cmd==='ok'){const was=S[c.key];S[c.key]=choice.idx;store.set(c.sk||c.key,choice.idx);closeChoice();tick();gradAt=-1e9;bgDirty=true;
-      if(c.key==='icons'&&was!==choice.idx)reloadPage();if(c.key==='deco'||c.key==='theme'||c.key==='dstyle'){fxInit();pxInit()}}
+    else if(cmd==='ok'){const was=S[c.key],idx=choice.idx;S[c.key]=idx;store.set(c.sk||c.key,idx);closeChoice();tick();gradAt=-1e9;bgDirty=true;
+      if(c.key==='icons'&&was!==idx)reloadPage();if(c.key==='deco'||c.key==='theme'||c.key==='dstyle'){fxInit();pxInit()}}
     else if(cmd==='back'||cmd==='left'){sfx('back');closeChoice()}
     return}
   ({left:()=>selectCat(sel-1),right:()=>selectCat(sel+1),up:()=>selectItem(-1),down:()=>selectItem(1),ok:activate,menu:options,back:()=>{}})[cmd]?.();
