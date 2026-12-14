@@ -693,27 +693,32 @@ function aqFish(sp,k,phase){
     x.quadraticCurveTo(tj-L*.04,cy,tj,cy+h*.14);x.bezierCurveTo(L*.55,bot+h*.06,nose,bot-h*.02,nose,cy+h*.04);x.closePath()};
   // tail: two rounded lobes, swung a little either way about the tail joint
   const th=Math.min(h*.5,L*.24),tl=L*.22;
-  x.save();x.translate(tj+L*.05,cy);x.rotate(phase*.16);x.beginPath();x.moveTo(0,-th*.3);
+  x.save();x.translate(tj+L*.05,cy);x.rotate(phase*.26);x.beginPath();x.moveTo(0,-th*.3);
   x.bezierCurveTo(-tl*.4,-th*.9,-tl,-th*1.15,-tl*1.05,-th*.85);x.quadraticCurveTo(-tl*.62,0,-tl*1.05,th*.85);
   x.bezierCurveTo(-tl,th*1.15,-tl*.4,th*.9,0,th*.3);x.closePath();x.restore();
   x.fillStyle=aqGloss(x,sp.fin,cy-th,cy+th);x.fill();aqRim(x,tj-tl,cy-th,tj,cy+th,lw);
   // dorsal fin: a soft rounded sail on the back
-  const dh=Math.min(h*sp.dorsal,L*.2);x.beginPath();x.moveTo(L*.4,top+h*.12);
-  x.bezierCurveTo(L*.42,top-dh*.9,L*.6,top-dh*1.1,L*.68,top-dh*.35);x.quadraticCurveTo(L*.71,top,L*.7,top+h*.08);x.closePath();
-  x.fillStyle=aqGloss(x,sp.fin,top-dh,top+h*.1);x.fill();aqRim(x,L*.42,top-dh,L*.7,top,lw);
+  const dh=Math.min(h*sp.dorsal,L*.2);x.beginPath();x.moveTo(L*.68,top+h*.1);
+  x.bezierCurveTo(L*.62,top-dh*.55,L*.48,top-dh*1.1,L*.33,top-dh*1.02);x.quadraticCurveTo(L*.36,top-dh*.3,L*.37,top+h*.16);x.closePath();
+  x.fillStyle=aqGloss(x,sp.fin,top-dh,top+h*.1);x.fill();aqRim(x,L*.33,top-dh,L*.68,top,lw);
   // body, its markings clipped to it
   body();x.fillStyle=aqGloss(x,sp.body,top,bot);x.fill();
   x.save();body();x.clip();
   if(sp.back){x.beginPath();x.ellipse(L*.6,top-h*.05,L*.42,h*.32,0,0,7);x.fillStyle=aqGloss(x,sp.back,top-h*.3,top+h*.3,.3,.2);x.fill()}
-  if(sp.belly){x.beginPath();x.ellipse(L*.66,bot+h*.18,L*.38,h*.42,-.12,0,7);x.fillStyle=lit(sp.belly,0,.7);x.fill()}
-  for(const [a,b,col] of sp.bands||[]){x.beginPath();x.ellipse(L*(a+b)/2,cy,L*(b-a)/2,h*.62,0,0,7);x.fillStyle=aqGloss(x,col,top,bot,.2,.3);x.fill()}
+  if(sp.belly){const bg=x.createLinearGradient(0,bot-h*.3,0,bot);bg.addColorStop(0,lit(sp.belly,0,0));bg.addColorStop(.55,lit(sp.belly,0,.5));bg.addColorStop(1,lit(sp.belly,0,.75));
+    x.beginPath();x.ellipse(L*.64,bot+h*.12,L*.42,h*.42,-.08,0,7);x.fillStyle=bg;x.fill()}
+  for(const [a,b,col] of sp.bands||[]){const rx=h*.42,c0=L*b-rx;x.beginPath();x.ellipse(c0,cy,rx,h*.8,0,0,7);x.ellipse(c0-L*(b-a),cy,rx,h*.8,0,0,7);
+    x.fillStyle=aqGloss(x,col,top,bot,.2,.3);x.fill('evenodd')}
+  // the gill: one soft curved line behind the head
+  x.beginPath();x.moveTo(L*.7,cy-h*.3);x.quadraticCurveTo(L*.64,cy,L*.7,cy+h*.3);x.lineWidth=lw;x.lineCap='round';x.strokeStyle=dim(sp.body,.35,.45);x.stroke();
   // the specular: a crisp curved band along the back
   x.beginPath();x.moveTo(L*.38,cy-h*.2);x.quadraticCurveTo(L*.62,top+h*.01,L*.88,cy-h*.22);x.quadraticCurveTo(L*.62,top+h*.17,L*.38,cy-h*.2);
   x.fillStyle='rgba(255,255,255,.82)';x.fill();x.restore();
   body();aqRim(x,tj,top,nose,bot,lw);
   // pectoral fin, over the body
-  const pf=Math.min(h*.2,L*.12);x.save();x.translate(L*.62,cy+h*.08);x.rotate(.5);x.beginPath();x.ellipse(-pf*.7,0,pf,pf*.48,0,0,7);x.restore();
-  x.fillStyle=aqGloss(x,sp.fin,cy,cy+h*.3,.35,.25);x.fill();aqRim(x,L*.5,cy,L*.62,cy+h*.3,lw*.8);
+  const pf=Math.min(h*.17,L*.1);x.save();x.translate(L*.63,cy+h*.12);x.rotate(-.45);x.beginPath();x.moveTo(0,-pf*.35);
+  x.quadraticCurveTo(-pf*1.3,-pf*.7,-pf*1.7,0);x.quadraticCurveTo(-pf*1.1,pf*.55,0,pf*.35);x.closePath();x.restore();
+  x.globalAlpha=.88;x.fillStyle=aqGloss(x,sp.fin,cy,cy+h*.3,.35,.25);x.fill();x.globalAlpha=1;aqRim(x,L*.48,cy,L*.63,cy+h*.3,lw*.8);
   // eye: white, a deep pupil looking ahead, a glint top left
   const er=h*.12,ex=L*.8,ey=cy-h*.08;x.beginPath();x.arc(ex,ey,er,0,7);x.fillStyle='#fff';x.fill();aqRim(x,ex-er,ey-er,ex+er,ey+er,lw*.6);
   x.beginPath();x.arc(ex+er*.25,ey+er*.05,er*.6,0,7);x.fillStyle=AQ.deep;x.fill();
