@@ -51,6 +51,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:1
 #panel{position:absolute;left:1324px;top:0;width:373px;height:1080px;opacity:0;pointer-events:none;background:linear-gradient(90deg,rgba(178,170,194,0) 0%,rgba(178,170,194,.495) 4.3%,rgba(151,141,174,.792) 14.2%,rgba(160,150,182,.72) 30%,rgba(174,165,191,.585) 47%,rgba(195,189,210,.405) 65.1%,rgba(220,217,229,.198) 82%,rgba(245,244,247,0) 100%)}
 #rows{position:absolute;left:1340px;top:0;width:363px;height:1080px;opacity:0;pointer-events:none}
 #rows .sw{position:absolute;width:27px;height:27px}
+#intro{position:fixed;inset:0;background:#000;display:none;z-index:50;transition:opacity .9s}
+#introc{position:absolute;inset:0;width:100%;height:100%}
 #msg{position:absolute;left:0;width:1920px;top:930px;text-align:center;font-size:28px;opacity:0;transition:opacity .4s;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 #note{position:absolute;left:64px;top:1040px;font-size:16px;color:rgba(255,255,255,.35)}
 </style>
@@ -65,6 +67,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:1
   <div id="panel"></div>
   <div id="rows"></div>
   <div id="msg" class="txt" role="status"></div>
+  <div id="intro"><canvas id="introc"></canvas></div>
   <div id="note" class="txt">Sample apps — prototype</div>
 </div>
 
@@ -139,7 +142,7 @@ function hsv([h,s,v]){h=((h%360)+360)%360;v=Math.max(v*1.3,0);const c=v*s,x=c*(1
  const r=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return r.map(q=>q+m)}
 function nightBlend(hr){hr=((hr%24)+24)%24;if(hr>=16.5&&hr<=20.5)return(hr-16.5)/4;if(hr>20.5||hr<4.5)return 1;if(hr<=7)return 1-(hr-4.5)/2.5;return 0}
 const THEMES=[{n:'Classic blue',c:[[222,.92,.42],[226,.9,.5]]},{n:'Original (changes each month)',m:-1},...MONTHS.map((n,i)=>({n,m:i}))];
-const S={theme:store.get('theme2',0),clock:store.get('clock',0),night:store.get('night',0),anim:store.get('anim',0),icons:store.get('iconstyle',0),deco:store.get('deco',0),opt:0};
+const S={theme:store.get('theme2',0),clock:store.get('clock',0),night:store.get('night',0),anim:store.get('anim',0),icons:store.get('iconstyle',0),deco:store.get('deco',0),snd:store.get('snd',0),intro:store.get('intro',0),opt:0};
 const names=store.get('names',{}),glyphs=store.get('glyphs',{});
 const hidden=new Set(store.get('hidden',[]));
 function gradient(){const d=new Date(),th=THEMES[S.theme]||THEMES[0],m=th.m<0?d.getMonth():th.m;
@@ -186,7 +189,7 @@ function buildCats(){
   const by=k=>appsIn(apps,k).map(app);
   ALL_APPS=apps;
   const cats=[
-    {n:'Settings',i:'settings',items:[SAMPLE[0].items[0],SAMPLE[0].items[1],SAMPLE[0].items[2],it('Background animation','Turn off if the screen feels slow','video','choice:anim'),it('App icons','XMB glass or original colours','photo','choice:icons'),it('Seasonal touches','Snow, lights, petals… with the month theme','star','choice:deco'),it('Hidden apps','Show an app you hid again','folder','unhide:'),it('App order','Back to the organised order','grid','resetarr:'),it('TV settings','Picture, sound and system','settings','sys:tv'),it('About','XMB home screen · layout and motion from OpenXMB','info','msg:XMB home screen · layout and motion from OpenXMB (GPL-3.0)')]},
+    {n:'Settings',i:'settings',items:[SAMPLE[0].items[0],SAMPLE[0].items[1],SAMPLE[0].items[2],it('Sounds','Clicks and chimes as you move','music','choice:snd'),it('Startup intro','A short intro after the TV restarts','play','choice:intro'),it('Background animation','Turn off if the screen feels slow','video','choice:anim'),it('App icons','XMB glass or original colours','photo','choice:icons'),it('Seasonal touches','Snow, lights, petals… with the month theme','star','choice:deco'),it('Hidden apps','Show an app you hid again','folder','unhide:'),it('App order','Back to the organised order','grid','resetarr:'),it('TV settings','Picture, sound and system','settings','sys:tv'),it('About','XMB home screen · layout and motion from OpenXMB','info','msg:XMB home screen · layout and motion from OpenXMB (GPL-3.0)')]},
     {k:'music',n:'Music',i:'music',items:by('music')},
     {k:'video',n:'Video',i:'video',items:by('video')},
     {k:'app',n:'Apps',i:'grid',items:by('app')},
@@ -198,7 +201,7 @@ function buildCats(){
 let uiUntil=1e12,bgDirty=true;const BG_MS=33;
 setTimeout(()=>{uiUntil=performance.now()+500},1500);
 let CATS=buildCats();
-const CHOICES={opt:{list:[],key:'opt'},icons:{list:[{n:'XMB glass (colour when selected)'},{n:'Original colours'}],key:'icons',sk:'iconstyle'},deco:{list:[{n:'On (follows the month theme)'},{n:'Off'}],key:'deco'},anim:{list:[{n:'On'},{n:'Off (still background)'}],key:'anim'},theme:{list:THEMES,key:'theme',sk:'theme2',sw:true},night:{list:[{n:'Off'},{n:'On'}],key:'night'},clock:{list:[{n:'24-hour  (7/12 14:05)'},{n:'12-hour  (7/12 2:05 PM)'}],key:'clock'}};
+const CHOICES={opt:{list:[],key:'opt'},snd:{list:[{n:'On'},{n:'Off'}],key:'snd'},intro:{list:[{n:'On (after the TV restarts)'},{n:'Off'}],key:'intro'},icons:{list:[{n:'XMB glass (colour when selected)'},{n:'Original colours'}],key:'icons',sk:'iconstyle'},deco:{list:[{n:'On (follows the month theme)'},{n:'Off'}],key:'deco'},anim:{list:[{n:'On'},{n:'Off (still background)'}],key:'anim'},theme:{list:THEMES,key:'theme',sk:'theme2',sw:true},night:{list:[{n:'Off'},{n:'On'}],key:'night'},clock:{list:[{n:'24-hour  (7/12 14:05)'},{n:'12-hour  (7/12 2:05 PM)'}],key:'clock'}};
 
 // ---------- state, mirroring main_menu ----------
 let sel=Math.min(store.get('cat',2),CATS.length-1),lastSel=sel,catStart=0;
@@ -304,8 +307,23 @@ function renderChoice(now,secs){
 
 // ---------- actions ----------
 let msgT;function msg(t){const m=$('#msg');m.textContent=t;m.style.opacity=1;clearTimeout(msgT);msgT=setTimeout(()=>m.style.opacity=0,2400)}
-function selectCat(n){if(n<0||n>=CATS.length||n===sel)return;lastSel=sel;sel=n;catStart=performance.now();store.set('cat',sel)}
-function selectItem(d){const n=itemSel[sel]+d;if(n<0||n>=CATS[sel].items.length)return;itemPrev[sel]=itemSel[sel];itemSel[sel]=n;itemStart[sel]=performance.now()}
+// ---------- sounds: small tones made here (no sound files), soft enough not to talk over the TV ----------
+let AC=null;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+function tone(f,t0,dur,vol,type,f2){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;
+  o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+dur+.02)}
+const SFX={
+  move:()=>{tone(2300,0,.045,.05,'sine');tone(4600,0,.025,.015,'sine')},
+  cat:()=>{tone(1250,0,.07,.06,'triangle');tone(2500,0,.04,.02,'sine')},
+  ok:()=>{tone(880,0,.12,.07,'sine');tone(1320,.05,.18,.06,'sine');tone(1760,.1,.22,.04,'sine')},
+  back:()=>{tone(1100,0,.12,.06,'triangle',620)},
+  edge:()=>{tone(420,0,.06,.05,'triangle')},
+};
+function sfx(k){if(!S.snd)try{SFX[k]()}catch(e){}}
+function selectCat(n){if(n<0||n>=CATS.length||n===sel){sfx('edge');return}sfx('cat');lastSel=sel;sel=n;catStart=performance.now();store.set('cat',sel)}
+function selectItem(d){const n=itemSel[sel]+d;if(n<0||n>=CATS[sel].items.length){sfx('edge');return}sfx('move');itemPrev[sel]=itemSel[sel];itemSel[sel]=n;itemStart[sel]=performance.now()}
 function pickFrom(list,pick){CHOICES.opt.list=list.map(n=>({n}));CHOICES.opt.pick=pick;S.opt=0;openChoice('opt')}
 function setHidden(){store.set('hidden',[...hidden]);try{HOST.reload()}catch(e){location.reload()}}
 const GLYPH_CHOICES=[['App\'s own icon',''],['Prism','prism'],['Cone','cone'],['TV with play','tvplay'],['Play hexagon','hexplay'],['Diamonds','diamonds'],['Play diamond','diamondplay'],['Streams','streams'],['Planet','planet'],['Popcorn','popcorn'],['Clapperboard','clapper'],['Folder with play','folderplay'],['TV plus','tvplus'],['Store bag','bag'],['Sliders','sliders'],['Speech ring','ring'],['Installer','installer'],['Grid','grid'],['Rings','rings'],['Compass','search'],['Play','play'],['Film','film'],['Music disc','disc'],['Music note','music'],['Game','game'],['Photo','photo'],['TV','tv'],['Cast','cast'],['Globe','net'],['Folder','folder'],['Download','download'],['Chat','chat'],['Star','star'],['Heart','heart'],['Settings','settings']];
@@ -328,19 +346,20 @@ function moveAct(cmd){const k=CATS[sel].k,L=lists(),list=L[k]||[],i=list.indexOf
     const nk=APP_CATS[ki];list.splice(i,1);L[nk].splice(Math.min(Math.max(i,0),L[nk].length),0,moving);ARR=L;store.set('arr',ARR);rebuild(nk,moving);return}
   else{const p=moving;moving=null;rebuild(k,p);msg('Placed');return}
   ARR=L;store.set('arr',ARR);rebuild(k,moving)}
-function activate(){const e=CATS[sel].items[itemSel[sel]],[k,a]=e.act.split(/:(.*)/);
+function activate(){const e=CATS[sel].items[itemSel[sel]],[k,a]=e.act.split(/:(.*)/);sfx('ok');
  if(k==='unhide'){unhide();return}
  if(k==='resetarr'){pickFrom(['Reset the app order','Cancel'],i=>{if(i===0){ARR=null;store.set('arr',null);rebuild(CATS[sel].k,null);msg('Apps organised again')}});return}
  if(HOST&&k==='app'){HOST.launch(a);return}if(HOST&&k==='input'){HOST.input(a);return}if(HOST&&k==='sys'){HOST.settings(a);return}
  if(k==='choice')openChoice(a);else if(k==='msg')msg(a);else msg(`Opening ${a}… (the Android version launches the real app)`)}
-function act(cmd){uiUntil=performance.now()+450;
+function act(cmd){uiUntil=performance.now()+450;if(introOn){introEnd();return}
   if(moving&&!choice){moveAct(cmd);return}
   if(choice){const c=CHOICES[choice.k],n=c.list.length;
-    if(cmd==='up'||cmd==='down'){const ni=choice.idx+(cmd==='up'?-1:1);if(ni>=0&&ni<n){choice.last=choice.idx;choice.idx=ni;choice.tSel=performance.now()}}
+    if(cmd==='ok')sfx('ok');
+    if(cmd==='up'||cmd==='down'){const ni=choice.idx+(cmd==='up'?-1:1);if(ni>=0&&ni<n){sfx('move');choice.last=choice.idx;choice.idx=ni;choice.tSel=performance.now()}}
     else if(cmd==='ok'&&c.pick){const i=choice.idx,f=c.pick;closeChoice();f(i)}
     else if(cmd==='ok'){const was=S[c.key];S[c.key]=choice.idx;store.set(c.sk||c.key,choice.idx);closeChoice();tick();gradAt=-1e9;bgDirty=true;
       if(c.key==='icons'&&was!==choice.idx)reloadPage();if(c.key==='deco'||c.key==='theme')fxInit()}
-    else if(cmd==='back'||cmd==='left')closeChoice();
+    else if(cmd==='back'||cmd==='left'){sfx('back');closeChoice()}
     return}
   ({left:()=>selectCat(sel-1),right:()=>selectCat(sel+1),up:()=>selectItem(-1),down:()=>selectItem(1),ok:activate,menu:options,back:()=>{}})[cmd]?.();
 }
@@ -643,6 +662,22 @@ window.xmbKey=c=>act(c);
 window.xmbHome=()=>{if(choice)closeChoice()};
 if(HOST)$('#note').style.display='none';
 requestAnimationFrame(frame);
+// ---------- startup intro: once after the TV restarts (XmbHost.introDue), any key skips it ----------
+let introOn=false;
+function introEnd(){if(!introOn)return;introOn=false;const d=$('#intro');d.style.opacity=0;setTimeout(()=>d.style.display='none',950);uiUntil=performance.now()+1200}
+function introStart(){const d=$('#intro'),c=$('#introc'),x=c.getContext('2d');d.style.display='block';d.style.opacity=1;introOn=true;
+  const W=c.width=Math.round(innerWidth*Math.min(devicePixelRatio||1,2)),H=c.height=Math.round(innerHeight*Math.min(devicePixelRatio||1,2));
+  if(!S.snd){[[196,0],[246.9,.15],[293.7,.3],[392,.45]].forEach(([f,t])=>tone(f,t,3.2,.045,'sine'));tone(1568,1.6,2,.025,'sine');tone(2093,1.9,1.8,.018,'sine')}
+  const P=Array.from({length:140},()=>({a:Math.random()*6.283,r:.35+Math.random()*.65,s:.6+Math.random()*1.6})),t0=performance.now();
+  (function f(now){if(!introOn)return;const t=(now-t0)/1000;x.fillStyle='#000';x.fillRect(0,0,W,H);
+    const k=Math.min(1,t/2.2),e=1-Math.pow(1-k,3),cy=H*.52;
+    for(const p of P){const r=p.r*(1-e)*H*.6,px=W/2+Math.cos(p.a+t*.4)*r*1.6,py=cy+Math.sin(p.a+t*.4)*r*.5*(1-e);
+      x.globalAlpha=Math.min(1,t*1.5)*.8;x.fillStyle='#cfe0ff';x.beginPath();x.arc(px,py,p.s*(W/1920)*1.5,0,7);x.fill()}
+    if(t>1.6){const w=Math.min(1,(t-1.6)/1.2),g=x.createLinearGradient(0,0,W,0);g.addColorStop(0,'rgba(255,255,255,0)');g.addColorStop(.5,'rgba(235,242,255,'+(.9*w)+')');g.addColorStop(1,'rgba(255,255,255,0)');
+      x.globalAlpha=1;x.fillStyle=g;x.fillRect(W*(.5-.5*w),cy-1.5*(W/1920),W*w,3*(W/1920));
+      const rg=x.createRadialGradient(W/2,cy,0,W/2,cy,H*.35*w);rg.addColorStop(0,'rgba(170,200,255,'+(.25*w)+')');rg.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=rg;x.fillRect(0,0,W,H)}
+    x.globalAlpha=1;if(t>4.2){introEnd();return}requestAnimationFrame(f)})(t0)}
+try{if(HOST&&!S.intro&&HOST.introDue())introStart()}catch(e){}
 }
 </script>
 </body>

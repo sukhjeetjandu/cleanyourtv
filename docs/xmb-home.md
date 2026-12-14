@@ -27,6 +27,8 @@ A pushed theme can also turn it on or off without a rebuild, with `"xmb_home": t
 | While moving | Up / Down reorder, Left / Right carry the app to the next category, OK (or Back) puts it down |
 
 Settings holds Theme (Classic blue, the monthly colour or any month), Date and time format, Night dimming,
+Sounds (clicks as you move, a chime on OK, a soft tone at the end of a list; made in the page, no sound files), Startup intro
+(a short light-and-chord intro the first time Home opens after the TV restarts, from Android's boot count; any key skips it),
 Background animation (switch the wave off on a slow TV), App icons (XMB glass: each known app has its own white glass glyph, drawn
 for this page; other apps get a grey-white copy of their icon that turns colour when selected; or the original colours),
 App order (back to the organised order), Seasonal touches, Hidden apps (show a hidden app again), TV

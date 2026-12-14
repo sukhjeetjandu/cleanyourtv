@@ -75,7 +75,7 @@ final class XmbHome {
         s.setDomStorageEnabled(true);        // the page remembers its theme and clock choices
         s.setAllowFileAccess(false);         // assets still load; the rest of the file system does not
         s.setAllowContentAccess(false);
-        s.setMediaPlaybackRequiresUserGesture(true);
+        s.setMediaPlaybackRequiresUserGesture(false);   // the page's own click sounds (made in the page, nothing loaded)
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -196,6 +196,19 @@ final class XmbHome {
         /** Asks for a new name with the TV's keyboard; the page stores it (empty brings the app's own name back). */
         @JavascriptInterface
         public void rename(String pkg, String current) { activity.runOnUiThread(() -> askName(pkg, current)); }
+
+        /**
+         * True once after each boot of the TV (the startup intro): Android's boot count, compared with the last one
+         * this screen saw. Opening Home again, or after an app, says false.
+         */
+        @JavascriptInterface
+        public boolean introDue() {
+            int boot = Settings.Global.getInt(activity.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+            android.content.SharedPreferences p = activity.getSharedPreferences("xmb", Context.MODE_PRIVATE);
+            if (boot < 0 || p.getInt("introBoot", -1) == boot) return false;
+            p.edit().putInt("introBoot", boot).apply();
+            return true;
+        }
 
         /** The page rebuilds its lists after hiding or showing an app. */
         @JavascriptInterface
