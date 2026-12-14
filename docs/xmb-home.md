@@ -62,7 +62,8 @@ network, the WebView refuses any navigation and the manifest still has no `INTER
 The page draws the wave with WebGL at the screen's full resolution and 30 frames a second. The background gradient is
 drawn once into a texture and copied each frame (it changes every 30 seconds at most), and the menu is redrawn only
 while it moves. On a TCL G08 (Mali-G52) the median frame went from 150 ms to 19 ms. If it still feels slow,
-turn Settings > Background animation off.
+turn Settings > Background animation off. The aquarium draws its water and objects at half resolution and lets the screen scale
+them up: at full resolution its median frame on a TCL Smart TV Pro (Android 14) was 121 ms, at half it is 15 ms.
 
 Three review pages open from the same file in a browser: `index.html#aquarium-parts` (every aquarium object, large),
 `index.html#sprites` (every 8-bit sprite and frame at 8×) and `index.html#sounds` (each sound on a button or keys 1–8, Aero or

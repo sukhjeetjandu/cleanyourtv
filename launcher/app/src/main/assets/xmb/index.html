@@ -417,7 +417,7 @@ function act(cmd){uiUntil=performance.now()+450;if(introOn){introEnd();return}
     if(cmd==='up'||cmd==='down'){const ni=choice.idx+(cmd==='up'?-1:1);if(ni>=0&&ni<n){sfx('move');choice.last=choice.idx;choice.idx=ni;choice.tSel=performance.now()}}
     else if(cmd==='ok'&&c.pick){const i=choice.idx,f=c.pick;closeChoice();f(i)}
     else if(cmd==='ok'){const was=S[c.key],idx=choice.idx;S[c.key]=idx;store.set(c.sk||c.key,idx);closeChoice();tick();gradAt=-1e9;bgDirty=true;
-      if(c.key==='icons'&&was!==idx)reloadPage();if(c.key==='deco'||c.key==='theme'||c.key==='dstyle'){fxInit();pxInit()}}
+      if(c.key==='icons'&&was!==idx)reloadPage();if(c.key==='theme')size();if(c.key==='deco'||c.key==='theme'||c.key==='dstyle'){fxInit();pxInit()}}
     else if(cmd==='back'||cmd==='left'){sfx('back');closeChoice()}
     return}
   ({left:()=>selectCat(sel-1),right:()=>selectCat(sel+1),up:()=>selectItem(-1),down:()=>selectItem(1),ok:activate,menu:options,back:()=>{}})[cmd]?.();
@@ -589,7 +589,10 @@ if(ok){try{
 }catch(err){console.error(err);ok=false}}
 if(!ok){document.body.style.background='linear-gradient(#0a1440,#2c59d8 75%,#1a3a9a)'}
 
-function size(){const d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d);bgDirty=true;
+// The aquarium's water and objects are soft, so they're drawn at half resolution and scaled up (a 1 GB TV can't fill
+// several full-screen layers at 30 fps; the wave keeps full resolution).
+const AQ_RES=.5;
+function size(){const d=Math.min(devicePixelRatio||1,2)*((THEMES[S.theme]||THEMES[0]).aq?AQ_RES:1);cv.width=Math.round(innerWidth*d);cv.height=Math.round(innerHeight*d);bgDirty=true;
   if(ok&&linear&&(fw!==cv.width||fh!==cv.height)){fw=cv.width;fh=cv.height;
     if(fboTex)gl.deleteTexture(fboTex);fboTex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,fboTex);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,fw,fh,0,gl.RGBA,gl.HALF_FLOAT,null);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
@@ -659,7 +662,7 @@ function mk(kind){const W=960,H=540;
    case'balloon':return{x:rnd(60,W-60),y:H+rnd(40,600),r:rnd(14,20),vy:-rnd(7,12),sw:rnd(.3,.7),ph:rnd(0,6),a:rnd(.35,.5),c:pick(['#ff9fb8','#ffd36e','#8fd8ff','#c1a7ff'])};
   }}
 const COUNT={snow:60,hearts:18,sprouts:22,rain:70,petals:30,sun:26,fireflies:24,haze:14,fall:26,halloween:14,birthday:42,xmas:44};
-function fxInit(){season=S.dstyle?seasonNow():'';fx.clearRect(0,0,960,540);
+function fxInit(){season=S.dstyle?seasonNow():'';FX.style.display=season?'':'none';fx.clearRect(0,0,960,540);
   const base=season==='xmas'?'snow':season==='halloween'?'embers':season;parts=season?Array.from({length:COUNT[season]},()=>mk(base)):[];
   extra=season==='halloween'?Array.from({length:6},()=>mk('bat')):season==='birthday'?Array.from({length:4},()=>mk('balloon')):[];
   extra2=season==='halloween'?[...Array.from({length:4},()=>mk('lantern')),...Array.from({length:5},()=>mk('mist'))]:[];
@@ -922,7 +925,7 @@ function aqPath(sc,s){s=((s%sc.len)+sc.len)%sc.len;const {Ls,arc,R,xL,xR,y0,y1,y
   if(s<arc){const th=Math.PI*s/arc;return[xR+R*Math.sin(th),yc-(yc-y0)*Math.cos(th),Math.cos(th),.22*Math.sin(th)*dn]}s-=arc;
   if(s<Ls)return[xR-s,y1,-1,0];s-=Ls;
   const th=Math.PI*s/arc;return[xL-R*Math.sin(th),yc-(yc-y1)*Math.cos(th),-Math.cos(th),.22*Math.sin(th)*dn]}
-function aqFit(){const d=Math.min(devicePixelRatio||1,2),w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);AQC.width=w;AQC.height=h;
+function aqFit(){const d=Math.min(devicePixelRatio||1,2)*AQ_RES,w=Math.round(innerWidth*d),h=Math.round(innerHeight*d);AQC.width=w;AQC.height=h;
   const k=Math.max(w/1920,h/1080);aqOX=(w-1920*k)/2;aqOY=(h-1080*k)/2;if(Math.abs(k-aqK)>1e-3){aqK=k;aqP=null}aqDrawn=true}
 aqFit();addEventListener('resize',aqFit);
 function aqFarBlade(x,bx,len,lean,wd){const tx=bx+lean,ty=1000-len;x.beginPath();x.moveTo(bx-wd*.3,1000);
@@ -1019,7 +1022,7 @@ function pxMk(kind,i){const W=PXW,H=PXH;
   }}
 // hand-placed: the sprouts along the bottom, the sun's glints near the top left
 const PX_SPROUTS=[14,41,63,98,131,174,212,251,296],PX_GLINTS=[[12,10],[26,22],[44,8],[58,30],[19,40],[73,15],[88,34],[36,52]];
-function pxInit(){pxSeason=S.dstyle?'':seasonNow();pxFit();
+function pxInit(){pxSeason=S.dstyle?'':seasonNow();PXC.style.display=pxSeason?'':'none';pxFit();
   const base=pxSeason==='xmas'?'snow':pxSeason;
   pxP=['sprouts','sun'].includes(pxSeason)?[]:pxSeason?Array.from({length:PXCOUNT[pxSeason]},(_,i)=>pxMk(base,i)):[];
   pxX=pxSeason==='halloween'?[{f:['bat'],x:40,y:16,vx:16},{f:['bat'],x:220,y:28,vx:-12}]:[]}
