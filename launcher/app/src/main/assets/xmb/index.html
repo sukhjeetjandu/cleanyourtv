@@ -26,6 +26,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:1
 <style>
 #bg,#aq,#fx{position:fixed;inset:0;width:100%;height:100%;display:block}
 #aq,#fx{pointer-events:none}
+#px{position:fixed;left:0;top:0;display:block;pointer-events:none;image-rendering:pixelated;image-rendering:crisp-edges}
 .ico.app img.c{opacity:0;transition:opacity .2s}
 .ico.app.on img.c{opacity:1}
 #ui{position:fixed;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
@@ -60,6 +61,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:1
 <canvas id="bg" aria-hidden="true"></canvas>
 <canvas id="aq" aria-hidden="true"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
+<canvas id="px" aria-hidden="true"></canvas>
 <div id="ui" role="application" aria-label="XMB launcher">
   <div id="xmb"></div>
   <div id="clockf"></div>
@@ -145,7 +147,7 @@ function nightBlend(hr){hr=((hr%24)+24)%24;if(hr>=16.5&&hr<=20.5)return(hr-16.5)
 const THEMES=[{n:'Classic blue',c:[[222,.92,.42],[226,.9,.5]]},{n:'Frutiger Aero aquarium',aq:true},{n:'Original (changes each month)',m:-1},...MONTHS.map((n,i)=>({n,m:i}))];
 // theme2 is an index: the aquarium came in at 1, so a theme saved before it moves up one (once)
 if(store.get('themev',0)<1){const t=store.get('theme2',0);if(t>=1)store.set('theme2',t+1);store.set('themev',1)}
-const S={theme:store.get('theme2',0),clock:store.get('clock',0),night:store.get('night',0),anim:store.get('anim',0),icons:store.get('iconstyle',0),deco:store.get('deco',0),snd:store.get('snd',0),intro:store.get('intro',0),opt:0};
+const S={theme:store.get('theme2',0),clock:store.get('clock',0),night:store.get('night',0),anim:store.get('anim',0),icons:store.get('iconstyle',0),deco:store.get('deco',0),dstyle:store.get('decostyle',0),fish:store.get('fish',0),snd:store.get('snd',0),intro:store.get('intro',0),opt:0};
 const names=store.get('names',{}),glyphs=store.get('glyphs',{});
 const hidden=new Set(store.get('hidden',[]));
 function gradient(){const d=new Date(),th=THEMES[S.theme]||THEMES[0],m=th.m<0?d.getMonth():th.m;
@@ -362,7 +364,7 @@ function act(cmd){uiUntil=performance.now()+450;if(introOn){introEnd();return}
     if(cmd==='up'||cmd==='down'){const ni=choice.idx+(cmd==='up'?-1:1);if(ni>=0&&ni<n){sfx('move');choice.last=choice.idx;choice.idx=ni;choice.tSel=performance.now()}}
     else if(cmd==='ok'&&c.pick){const i=choice.idx,f=c.pick;closeChoice();f(i)}
     else if(cmd==='ok'){const was=S[c.key];S[c.key]=choice.idx;store.set(c.sk||c.key,choice.idx);closeChoice();tick();gradAt=-1e9;bgDirty=true;
-      if(c.key==='icons'&&was!==choice.idx)reloadPage();if(c.key==='deco'||c.key==='theme')fxInit()}
+      if(c.key==='icons'&&was!==choice.idx)reloadPage();if(c.key==='deco'||c.key==='theme'||c.key==='dstyle'){fxInit();pxInit()}}
     else if(cmd==='back'||cmd==='left'){sfx('back');closeChoice()}
     return}
   ({left:()=>selectCat(sel-1),right:()=>selectCat(sel+1),up:()=>selectItem(-1),down:()=>selectItem(1),ok:activate,menu:options,back:()=>{}})[cmd]?.();
@@ -604,7 +606,7 @@ function mk(kind){const W=960,H=540;
    case'balloon':return{x:rnd(60,W-60),y:H+rnd(40,600),r:rnd(14,20),vy:-rnd(7,12),sw:rnd(.3,.7),ph:rnd(0,6),a:rnd(.35,.5),c:pick(['#ff9fb8','#ffd36e','#8fd8ff','#c1a7ff'])};
   }}
 const COUNT={snow:60,hearts:18,sprouts:22,rain:70,petals:30,sun:26,fireflies:24,haze:14,fall:26,halloween:14,birthday:42,xmas:44};
-function fxInit(){season=seasonNow();fx.clearRect(0,0,960,540);
+function fxInit(){season=S.dstyle?seasonNow():'';fx.clearRect(0,0,960,540);
   const base=season==='xmas'?'snow':season==='halloween'?'embers':season;parts=season?Array.from({length:COUNT[season]},()=>mk(base)):[];
   extra=season==='halloween'?Array.from({length:6},()=>mk('bat')):season==='birthday'?Array.from({length:4},()=>mk('balloon')):[];
   extra2=season==='halloween'?[...Array.from({length:4},()=>mk('lantern')),...Array.from({length:5},()=>mk('mist'))]:[];
@@ -679,6 +681,7 @@ let lastBG=-1e9;
 function frame(now){repeatTick(now);pollPad(now);
   if(now<uiUntil||choice){renderUI(now)}
   if(bgDirty||(!S.anim&&now-lastBG>=BG_MS)){bgDirty=false;lastBG=now;if(ok){try{drawBG(S.anim?36000:now)}catch(err){console.error(err);ok=false}}aqDraw(S.anim?36000:now);drawFX(now,!S.anim)}
+  if(pxDirty||(!S.anim&&now-lastPx>=PX_TICK))pxDraw(now);
   requestAnimationFrame(frame)}
 document.fonts&&document.fonts.ready.then(()=>{cat.forEach(c=>{c.lb._s=0;c.lb._w=undefined});uiUntil=performance.now()+100});
 window.xmbKey=c=>act(c);
@@ -907,6 +910,108 @@ function aqDraw(now){
   aqx.globalAlpha=1;
   // night dimming reaches the tank's contents too, not only the water
   if(grad.night>0){aqx.globalCompositeOperation='source-atop';aqx.fillStyle=`rgba(11,29,58,${(.55*grad.night).toFixed(3)})`;aqx.fillRect(0,0,AQC.width,AQC.height);aqx.globalCompositeOperation='source-over'}
+}
+// ---------- seasonal touches in 8-bit (#px): 320 × 180 art pixels, 16 colours, every item a hand-made sprite ----------
+// Sprites are never scaled, rotated or faded; they're drawn at whole pixels. Positions move at 12 fps, frames change at 4–7 fps.
+const PXW=320,PXH=180,PX_TICK=1000/12,PXC=$('#px'),px=PXC.getContext('2d');PXC.width=PXW;PXC.height=PXH;
+const PXPAL={n:'#0b1d3a',o:'#134a8e',a:'#1f8fd6',s:'#5fd0ff',f:'#c9f4ff',w:'#ffffff',g:'#1d6b3a',l:'#3fb54a',m:'#a6e85b',
+  y:'#f2d48a',b:'#c99a4e',c:'#ff7a59',r:'#e8384f',k:'#ffd23f',p:'#ff8fd0',v:'#7b5cff'};
+const PXS={
+  flake1:['w'],flake1f:['f'],
+  flake3:['.w.','wfw','.w.'],flake3f:['.f.','fsf','.f.'],
+  flake5:['..w..','w.w.w','.www.','w.w.w','..w..'],
+  bulb_r:['.kk.','.nn.','rwrr','rrrr','.rr.'],   // one light, lit: gold socket, glass, a white glint top left
+  bulb_k:['.kk.','.nn.','kwkk','kkkk','.kk.'],
+  bulb_l:['.kk.','.nn.','lwll','llll','.ll.'],
+  bulb_s:['.kk.','.nn.','swss','ssss','.ss.'],
+  bulb_off:['.kk.','.nn.','oaoo','oooo','.oo.'],  // unlit: dark glass, a faint reflection
+  wire:['nn................nn','..nn............nn..','....nnn......nnn....','.......nnnnnn.......'],
+  heart_p:['pp.pp','pwppp','ppppp','.ppr.','..r..'],
+  heart_r:['rr.rr','rwrrr','rrrrr','.rrr.','..r..'],
+  sprout:[['.....','.....','.....','.....','..m..','..g..'],['.....','.....','.m.m.','..l..','..l..','..g..'],['mm.ml','lmlll','..l..','..l..','..g..','..g..']],
+  rain:['a','s','f','f'],
+  splash:[['..f..','.f.f.'],['f...f','.....']],
+  petal:[['wp.','.pp'],['.wp','pp.']],
+  glint:[['k'],['.k.','kwk','.k.']],
+  dot_k:['k'],dot_m:['m'],dot_f:['f'],dot_v:['v'],
+  leaf_c:[['..kc','.ccc','ccc.','b...'],['kc..','ccc.','.ccc','...b']],
+  leaf_k:[['..wk','.kkk','kkb.','b...'],['wk..','kkk.','.kkb','...b']],
+  jack:[['....g....','..ccgcc..','.ycccccb.','ckkcckkcb','ccccccccb','ckkkkkkcb','.ckckkcb.','..bbbbb..'],   // lit from inside, flickering
+        ['....g....','..ccgcc..','.ycccccb.','cyyccyycb','ccccccccb','cyyyyyycb','.cycyycb.','..bbbbb..']],
+  bat:[['n.....n','nn.n.nn','.nnnnn.','...n...'],['...n...','.nnnnn.','nn.n.nn','n.....n']],
+  conf_r:[['rr'],['r','r']],conf_k:[['kk'],['k','k']],conf_s:[['ss'],['s','s']],conf_m:[['mm'],['m','m']],conf_p:[['pp'],['p','p']],
+};
+// Each sprite string becomes a canvas once, pixel by pixel through ImageData (no drawing calls, no smoothing).
+function pxBuild(rows){const h=rows.length,w=rows[0].length,c=aqCanvas(w,h),x=c.getContext('2d'),d=x.createImageData(w,h);
+  rows.forEach((r,j)=>{if(r.length!==w)throw new Error('sprite row length '+r);[...r].forEach((ch,i)=>{if(ch==='.')return;const col=PXPAL[ch];if(!col)throw new Error('not in the palette: '+ch);
+    const o=(j*w+i)*4;[d.data[o],d.data[o+1],d.data[o+2]]=aqRGB(col);d.data[o+3]=255})});x.putImageData(d,0,0);return c}
+const PXF=Object.fromEntries(Object.entries(PXS).map(([k,v])=>[k,(Array.isArray(v[0])?v:[v]).map(pxBuild)]));
+// Square art pixels: a whole number of device pixels each, the canvas centred and cropped to cover the screen.
+function pxFit(){const d=devicePixelRatio||1,s=Math.ceil(Math.max(innerWidth*d/PXW,innerHeight*d/PXH)-1e-6)/d;
+  Object.assign(PXC.style,{width:PXW*s+'px',height:PXH*s+'px',left:Math.round((innerWidth-PXW*s)/2*d)/d+'px',top:Math.round((innerHeight-PXH*s)/2*d)/d+'px'});pxDirty=true}
+let pxSeason='',pxP=[],pxX=[],lastPx=0,pxDirty=true;
+const PXCOUNT={snow:46,xmas:30,hearts:12,sprouts:9,rain:40,petals:18,sun:8,fireflies:14,haze:12,fall:16,halloween:16,birthday:40};
+const pxR=(a,b)=>a+Math.random()*(b-a);
+function pxMk(kind,i){const W=PXW,H=PXH;
+  switch(kind){
+   case'snow':{const d=i%3;return{f:[['flake1f'],['flake1','flake3f'],['flake3','flake5']][d],x:pxR(0,W),y:pxR(-H,H),vy:[5,9,13][d]+pxR(0,2),sw:pxR(1.5,3.5),ph:pxR(0,6),i}}
+   case'hearts':return{f:[i%3?'heart_p':'heart_r'],x:pxR(4,W-8),y:pxR(0,H*1.5),vy:-pxR(5,9),ph:Math.floor(pxR(0,4)),i};
+   case'rain':return{f:['rain'],x:pxR(0,W+40),y:pxR(-H,H),vy:pxR(110,140),vx:-18,ground:pxR(150,176),hit:-1};
+   case'petals':return{f:['petal'],x:pxR(0,W+60),y:pxR(-H,H),vy:pxR(6,10),vx:-pxR(3,6),ph:Math.floor(pxR(0,9)),i};
+   case'fall':return{f:[i%2?'leaf_c':'leaf_k'],x:pxR(0,W),y:pxR(-H,H),vy:pxR(5,9),sw:pxR(2,4),ph:pxR(0,6),i};
+   case'haze':return{f:['dot_f'],x:pxR(0,W),y:pxR(10,H-10),vx:pxR(2,5)*(i%2?1:-1),vy:0};
+   case'fireflies':return{f:[i%2?'dot_k':'dot_m'],x:pxR(10,W-10),y:pxR(90,170),ph:Math.floor(pxR(0,9)),wx:0,wy:0};
+   case'halloween':return{f:[i%2?'dot_v':'dot_k'],x:pxR(0,W),y:pxR(H*.4,H*1.4),vy:-pxR(6,12),ph:Math.floor(pxR(0,7))};
+   case'birthday':return{f:[['conf_r','conf_k','conf_s','conf_m','conf_p'][i%5]],x:pxR(0,W),y:pxR(-H,H),vy:pxR(8,14),sw:pxR(1,3),ph:pxR(0,6),i};
+  }}
+// hand-placed: the sprouts along the bottom, the sun's glints near the top left
+const PX_SPROUTS=[14,41,63,98,131,174,212,251,296],PX_GLINTS=[[12,10],[26,22],[44,8],[58,30],[19,40],[73,15],[88,34],[36,52]];
+function pxInit(){pxSeason=S.dstyle?'':seasonNow();pxFit();
+  const base=pxSeason==='xmas'?'snow':pxSeason;
+  pxP=['sprouts','sun'].includes(pxSeason)?[]:pxSeason?Array.from({length:PXCOUNT[pxSeason]},(_,i)=>pxMk(base,i)):[];
+  pxX=pxSeason==='halloween'?[{f:['bat'],x:40,y:16,vx:16},{f:['bat'],x:220,y:28,vx:-12}]:[]}
+const pxPut=(name,fi,x,y)=>{const fr=PXF[name];px.drawImage(fr[fi%fr.length],Math.round(x),Math.round(y))};
+function pxDraw(now){pxDirty=false;
+  if(!pxSeason){if(lastPx){px.clearRect(0,0,PXW,PXH);lastPx=0}return}
+  const t=now/1000,dt=lastPx&&!S.anim?Math.min(.25,(now-lastPx)/1000):0,W=PXW,H=PXH,f7=Math.floor(t*7),f4=Math.floor(t*4);lastPx=now;
+  px.clearRect(0,0,W,H);
+  if(pxSeason==='sun'){PX_GLINTS.forEach(([x,y],i)=>{const st=(f7+i*3)%8;if(st===0)pxPut('glint',1,x-1,y-1);else if(st<3)pxPut('glint',0,x,y)});return}
+  if(pxSeason==='sprouts'){PX_SPROUTS.forEach((x,i)=>{const c=((t+i*2.3)%40)/1.5;pxPut('sprout',Math.min(2,Math.floor(c)),x,H-6)});return}
+  for(const o of pxP){
+    o.y+=(o.vy||0)*dt;o.x+=(o.vx||0)*dt+(o.sw?Math.sin(t*.8+o.ph)*o.sw*dt:0);
+    if(o.vy>0&&o.y>H+6){o.y=-6;o.x=pxR(0,W+(o.vx?40:0))}if(o.vy<0&&o.y<-6){o.y=H+pxR(2,40);o.x=pxR(0,W)}
+    if(o.x<-8)o.x+=W+14;if(o.x>W+8)o.x-=W+14;
+    switch(pxSeason){
+     case'snow':case'xmas':pxPut(o.f[o.i%o.f.length],0,o.x,o.y);break;
+     case'hearts':pxPut(o.f[0],0,o.x+((Math.floor(t*2)+o.ph)%4<2?0:1),o.y);break;
+     case'rain':if(o.hit<0&&o.y>=o.ground){o.hit=t;o.hx=o.x;o.hy=o.ground}
+       if(o.hit>=0){const k=Math.floor((t-o.hit)*7);if(k<2)pxPut('splash',k,o.hx-2,o.hy);else{o.hit=-1;o.y=-6-pxR(0,40);o.x=pxR(0,W+40)}}
+       else pxPut('rain',0,o.x,o.y);break;
+     case'petals':pxPut('petal',f7+o.ph,o.x,o.y);break;
+     case'fall':pxPut(o.f[0],f4+o.i,o.x,o.y);break;
+     case'haze':pxPut('dot_f',0,o.x,o.y);break;
+     case'fireflies':if(!(f7%3)){o.wx=Math.round(pxR(-1,1));o.wy=Math.round(pxR(-1,1))}if(dt){o.x=Math.min(W-4,Math.max(4,o.x+o.wx*dt*7));o.y=Math.min(176,Math.max(86,o.y+o.wy*dt*7))}
+       if((f7+o.ph)%9<4)pxPut(o.f[0],0,o.x,o.y);break;
+     case'halloween':if((f7+o.ph)%7)pxPut(o.f[0],0,o.x,o.y);break;
+     case'birthday':pxPut(o.f[0],f4+o.i,o.x,o.y);break;
+    }}
+  if(pxSeason==='halloween'){pxPut('jack',Math.floor(t*5)%3?0:1,286,H-10);
+    for(const b of pxX){b.x+=b.vx*dt;if(b.x>W+10)b.x=-10;if(b.x<-10)b.x=W+10;pxPut('bat',f7,b.x,b.y+((f4%4)<2?0:1))}}
+  if(pxSeason==='xmas'){const step=Math.floor(t*2)%3,cols=['bulb_r','bulb_k','bulb_l','bulb_s'];
+    for(let i=0;i<16;i++){pxPut('wire',0,i*20,0);pxPut((i-step+3)%3?cols[i%4]:'bulb_off',0,i*20+8,4)}}
+}
+addEventListener('resize',pxFit);pxInit();
+// The review sheet: #sprites shows every sprite and frame at 8× on a neutral grid.
+if(location.hash==='#sprites'){
+  const Z=8,sheet=aqCanvas(innerWidth,1400),x=sheet.getContext('2d');x.imageSmoothingEnabled=false;
+  Object.assign(sheet.style,{position:'fixed',left:0,top:0,zIndex:200,width:innerWidth+'px',height:'1400px'});document.body.appendChild(sheet);document.body.style.overflow='auto';
+  x.fillStyle='#808080';x.fillRect(0,0,sheet.width,sheet.height);x.font='700 24px system-ui,sans-serif';x.fillStyle='#fff';x.fillText('Seasonal sprites (8-bit), 16-colour palette, shown at 8×',30,44);
+  let cx=30,cy=80,rowH=0;x.font='600 15px system-ui,sans-serif';
+  Object.keys(PXPAL).forEach((ch,i)=>{x.fillStyle=PXPAL[ch];x.fillRect(30+i*58,cy,40,40);x.fillStyle='#fff';x.fillText(ch,44+i*58,cy+60)});cy+=100;
+  for(const [name,frames] of Object.entries(PXF))frames.forEach((c,fi)=>{const w=c.width*Z,h=c.height*Z,bw=Math.max(w,90);
+    if(cx+bw>sheet.width-30){cx=30;cy+=rowH+48;rowH=0}
+    x.fillStyle='#8c8c8c';for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++)if((i+j)%2)x.fillRect(cx+i*Z,cy+j*Z,Z,Z);
+    x.drawImage(c,cx,cy,w,h);x.fillStyle='#fff';x.fillText(frames.length>1?`${name} ${fi+1}`:name,cx,cy+h+20);cx+=bw+30;rowH=Math.max(rowH,h)});
 }
 // The review sheet: #aquarium-parts shows every part large, named, on mid aqua.
 if(location.hash==='#aquarium-parts'){
