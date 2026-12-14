@@ -243,11 +243,26 @@ final class XmbHome {
         js("window.xmbRenamed&&window.xmbRenamed(" + JSONObject.quote(pkg) + "," + JSONObject.quote(name.trim()) + ")");
     }
 
+    /**
+     * The apps on the home screen: every TV app, plus web browsers that only have a phone launcher entry
+     * (Firefox for Android has no TV banner, yet it's the browser that runs uBlock Origin). Other phone-only
+     * apps stay off, so the system's phone activities don't flood the menu.
+     */
     private List<ResolveInfo> tvApps() {
         PackageManager pm = activity.getPackageManager();
-        Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER);
-        List<ResolveInfo> list = pm.queryIntentActivities(main, 0);
-        return list == null ? Collections.emptyList() : list;
+        List<ResolveInfo> out = new ArrayList<>();
+        Set<String> pkgs = new HashSet<>();
+        List<ResolveInfo> tv = pm.queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0);
+        if (tv != null) for (ResolveInfo ri : tv) if (pkgs.add(ri.activityInfo.packageName)) out.add(ri);
+        Set<String> browsers = browsers(pm);
+        List<ResolveInfo> phone = pm.queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+        if (phone != null) for (ResolveInfo ri : phone) {
+            String pkg = ri.activityInfo.packageName;
+            if (browsers.contains(pkg) && pkgs.add(pkg)) out.add(ri);
+        }
+        return out;
     }
 
     private String signature() {
