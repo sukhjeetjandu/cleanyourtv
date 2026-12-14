@@ -68,6 +68,9 @@ Three review pages open from the same file in a browser: `index.html#aquarium-pa
 `index.html#sprites` (every 8-bit sprite and frame at 8×) and `index.html#sounds` (each sound on a button or keys 1–8, Aero or
 Classic).
 
+The aquarium, 8-bit decorations and Aero sounds were built from [a written plan](plans/frutiger-aquarium.md), which holds the art
+direction, palettes and sound rules to keep to when changing them.
+
 ## Licence
 
 The page's layout, timings, monthly background and procedural wave are ported from
