@@ -597,7 +597,7 @@ function size(){const d=Math.min(devicePixelRatio||1,2);cv.width=Math.round(inne
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){linear=false}gl.bindFramebuffer(gl.FRAMEBUFFER,null)}}
 addEventListener('resize',size);size();
 
-function contrast(g){const l=c=>.299*c[0]+.587*c[1]+.114*c[2];$('#ui').classList.toggle('light',!!g.aq||(l(g.top)+l(g.bottom))/2>.45)}
+function contrast(g){const l=c=>.299*c[0]+.587*c[1]+.114*c[2];$('#ui').classList.toggle('light',g.aq?g.night<.5:(l(g.top)+l(g.bottom))/2>.45)}
 const t0=performance.now();let grad=gradient(),gradAt=0;contrast(grad);
 function drawBG(now){
   if(now-gradAt>30000){grad=gradient();gradAt=now;contrast(grad)}
